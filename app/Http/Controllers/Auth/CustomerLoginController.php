@@ -77,7 +77,7 @@ class CustomerLoginController extends Controller
 
         $this->logger->log('auth.login', $user, 'Pelanggan masuk.', ['email' => $user->email], $user);
 
-        return redirect()->intended(route('customer.dashboard'));
+        return redirect()->intended($user->isStaff() ? route('admin.dashboard') : route('home'));
     }
 
     public function destroy(Request $request): RedirectResponse

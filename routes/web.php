@@ -33,6 +33,7 @@ use App\Http\Controllers\Customer\RetailCheckoutController;
 use App\Http\Controllers\Customer\SalesMidtransController;
 use App\Http\Controllers\Customer\SalesOrderController as CustomerSalesOrderController;
 use App\Http\Controllers\Customer\SalesPaymentProofController;
+use App\Http\Controllers\PrototypeParityController;
 use App\Http\Controllers\PublicSite\AvailabilityController;
 use App\Http\Controllers\PublicSite\BookingController;
 use App\Http\Controllers\PublicSite\CatalogController;
@@ -45,12 +46,12 @@ use App\Http\Controllers\PublicSite\TripPackageController;
 use App\Http\Controllers\PublicSite\TripPlannerController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', HomeController::class)->name('home');
-Route::get('/katalog', [CatalogController::class, 'index'])->name('catalog.index');
+Route::get('/', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'beranda')->name('home');
+Route::get('/katalog', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'katalog')->name('catalog.index');
 Route::get('/katalog/{product:slug}', [ProductController::class, 'show'])->name('catalog.show');
-Route::get('/panduan', [GuideController::class, 'index'])->name('guides.index');
+Route::get('/panduan', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'panduan')->name('guides.index');
 Route::get('/panduan/{guide:slug}', [GuideController::class, 'show'])->name('guides.show');
-Route::get('/rekomendasi-trip', [TripPlannerController::class, 'index'])->name('trip-planner.index');
+Route::get('/rekomendasi-trip', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'rekomendasi')->name('trip-planner.index');
 Route::post('/rekomendasi-trip', [TripPlannerController::class, 'recommend'])
     ->middleware('throttle:30,1')
     ->name('trip-planner.recommend');
@@ -63,7 +64,19 @@ Route::post('/rekomendasi-trip/paket/checkout', [TripPackageController::class, '
     ->middleware('auth')
     ->name('trip-planner.package.checkout');
 Route::get('/media/{path}', [MediaController::class, 'show'])->where('path', '.*')->name('media.show');
+Route::get('/cek-ketersediaan', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'cek-ketersediaan')->name('availability.index');
 Route::post('/ketersediaan', [AvailabilityController::class, 'check'])->name('availability.check');
+
+// Direct routes for the 15 Prototype sections & 5 Actor views
+Route::get('/detail-produk', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'detail-produk')->name('prototype.detail-produk');
+Route::get('/form-pemesanan', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'form-pemesanan')->name('prototype.form-pemesanan');
+Route::get('/pesanan-saya', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'pesanan-saya')->name('prototype.pesanan-saya');
+Route::get('/detail-pesanan', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'detail-pesanan')->name('prototype.detail-pesanan');
+Route::get('/rekomendasi', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'rekomendasi')->name('prototype.rekomendasi');
+Route::get('/profil', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'profil')->name('prototype.profil');
+Route::get('/admin-panel', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'admin')->defaults('initialRole', 'admin')->name('prototype.admin');
+Route::get('/gudang', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'gudang')->defaults('initialRole', 'gudang')->name('prototype.gudang');
+Route::get('/owner', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'owner')->defaults('initialRole', 'owner')->name('prototype.owner');
 
 Route::get('/keranjang', [RetailCartController::class, 'index'])->name('retail.cart.index');
 Route::post('/keranjang', [RetailCartController::class, 'store'])->name('retail.cart.store');
@@ -76,9 +89,9 @@ Route::get('/pesanan/konfirmasi', [BookingController::class, 'show'])->name('boo
 Route::delete('/pesanan/konfirmasi', [BookingController::class, 'destroy'])->name('booking.destroy');
 
 Route::middleware('guest')->group(function (): void {
-    Route::get('/masuk', [CustomerLoginController::class, 'create'])->name('login');
+    Route::get('/masuk', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'masuk')->name('login');
     Route::post('/masuk', [CustomerLoginController::class, 'store'])->name('login.store');
-    Route::get('/daftar', [CustomerRegisterController::class, 'create'])->name('register');
+    Route::get('/daftar', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'daftar')->name('register');
     Route::post('/daftar', [CustomerRegisterController::class, 'store'])->name('register.store');
 });
 Route::post('/keluar', [CustomerLoginController::class, 'destroy'])->middleware('auth')->name('logout');
@@ -106,6 +119,8 @@ Route::prefix('akun')->middleware('auth')->as('customer.')->group(function (): v
 });
 
 Route::prefix('admin')->as('admin.')->group(function (): void {
+    Route::get('/', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'admin')->defaults('initialRole', 'admin')->name('dashboard');
+
     Route::middleware('guest')->group(function (): void {
         Route::get('/login', [AdminLoginController::class, 'create'])->name('login');
         Route::post('/login', [AdminLoginController::class, 'store'])->name('login.store');
@@ -113,7 +128,6 @@ Route::prefix('admin')->as('admin.')->group(function (): void {
 
     Route::middleware(['auth', 'staff'])->group(function (): void {
         Route::post('/logout', [AdminLoginController::class, 'destroy'])->name('logout');
-        Route::get('/', [AdminDashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('dashboard');
 
         Route::resource('categories', AdminCategoryController::class)->except('show');
         Route::resource('products', AdminProductController::class)->except('show', 'destroy');

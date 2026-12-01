@@ -15,6 +15,8 @@
 
         $activeGroups[$group['id']] = AdminNavigation::isGroupActive($group);
     }
+
+    $roleLabel = $user?->primaryStaffRoleLabel() ?? 'Staf';
 @endphp
 <!doctype html>
 <html lang="id">
@@ -26,12 +28,23 @@
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
     <title>{{ $title }} — Admin GEARORA</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="admin-body"
-      x-data="{ sidebarOpen: false, openGroups: @js($activeGroups), openSidebar() { this.sidebarOpen = true; this.$nextTick(() => this.$refs.sidebarClose?.focus()); }, closeSidebar() { this.sidebarOpen = false; this.$nextTick(() => this.$refs.sidebarToggle?.focus()); } }"
+      x-data="{
+          sidebarOpen: false,
+          adminTheme: localStorage.getItem('gearora_admin_theme') || 'light',
+          openGroups: @js($activeGroups),
+          toggleTheme() {
+              this.adminTheme = this.adminTheme === 'dark' ? 'light' : 'dark';
+              localStorage.setItem('gearora_admin_theme', this.adminTheme);
+          },
+          openSidebar() { this.sidebarOpen = true; this.$nextTick(() => this.$refs.sidebarClose?.focus()); },
+          closeSidebar() { this.sidebarOpen = false; this.$nextTick(() => this.$refs.sidebarToggle?.focus()); }
+      }"
+      :data-theme="adminTheme"
       x-effect="document.body.classList.toggle('nav-open', sidebarOpen)"
       @keydown.escape.window="sidebarOpen = false">
     <a href="#admin-content" class="skip-link">Lewati ke konten utama</a>
@@ -81,7 +94,7 @@
                 @endforeach
             </nav>
             <div class="admin-foot">
-                <p>{{ $user?->name }} · {{ $user?->primaryStaffRoleLabel() ?? 'Staf' }}</p>
+                <p>{{ $user?->name }} · {{ $roleLabel }}</p>
                 <form method="post" action="{{ route('admin.logout') }}">@csrf<button class="text-link" type="submit">Keluar</button></form>
             </div>
         </aside>
@@ -94,6 +107,16 @@
                     @if($subtitle)<p class="admin-subtitle">{{ $subtitle }}</p>@endif
                 </div>
                 <div class="admin-header-meta">
+                    <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-[#6B7F5B]/15 text-[#2E3A2F] border border-[#6B7F5B]/25">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#6B7F5B]"></span>
+                        {{ $roleLabel }}
+                    </span>
+                    <button type="button"
+                            @click="toggleTheme()"
+                            class="px-3 py-1.5 rounded-full text-[11px] font-medium border border-[#2E3A2F]/15 bg-white/50 hover:bg-white/80 transition-colors cursor-pointer"
+                            :aria-label="adminTheme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'">
+                        <span x-text="adminTheme === 'dark' ? 'Tema Terang' : 'Tema Gelap'">Tema Gelap</span>
+                    </button>
                     <a class="text-link admin-site-link" href="{{ route('home') }}">Lihat situs publik</a>
                     <span class="admin-user-chip" title="{{ $user?->name }}">{{ strtoupper(mb_substr((string) $user?->name, 0, 1)) }}</span>
                 </div>
