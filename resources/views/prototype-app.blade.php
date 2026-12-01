@@ -2670,12 +2670,12 @@
       'rekomendasi': '/rekomendasi',
       'panduan': '/panduan',
       'profil': '/profil',
-      'admin': '/admin',
+      'admin': '/admin-panel',
       'gudang': '/gudang',
       'owner': '/owner',
     };
     const URL_TO_PAGE = Object.fromEntries(Object.entries(PAGE_TO_URL).map(([k, v]) => [v, k]));
-    URL_TO_PAGE['/admin-panel'] = 'admin';
+    URL_TO_PAGE['/admin'] = 'admin';
     URL_TO_PAGE['/rekomendasi-trip'] = 'rekomendasi';
     URL_TO_PAGE['/akun'] = 'pesanan-saya';
     URL_TO_PAGE['/akun/pesanan'] = 'pesanan-saya';

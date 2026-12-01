@@ -24,16 +24,16 @@ class HomeController extends Controller
             ->with(['category', 'variants', 'primaryImage'])
             ->where('is_featured', true)
             ->orderBy('name')
-            ->take(6)
+            ->take(4)
             ->get();
 
-        if ($featured->count() < 6) {
+        if ($featured->count() < 4) {
             $filled = Product::query()
                 ->active()
                 ->with(['category', 'variants', 'primaryImage'])
                 ->whereNotIn('id', $featured->pluck('id'))
                 ->latest()
-                ->take(6 - $featured->count())
+                ->take(4 - $featured->count())
                 ->get();
 
             $featured = $featured->concat($filled);

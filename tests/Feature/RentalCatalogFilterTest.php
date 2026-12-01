@@ -27,7 +27,7 @@ class RentalCatalogFilterTest extends TestCase
         $saleOnly = Product::factory()->sale()->create(['name' => 'Kompor Jual']);
         ProductVariant::factory()->for($saleOnly)->create(['sale_price' => 300000]);
 
-        $response = $this->get(route('catalog.index', ['mode' => 'sewa']));
+        $response = $this->get(route('catalog.legacy', ['mode' => 'sewa']));
 
         $response->assertOk()
             ->assertSee('Tenda Rental')
@@ -40,7 +40,7 @@ class RentalCatalogFilterTest extends TestCase
         $cheap = $this->rentalProduct('Sleeping Bag Murah', 40000);
         $expensive = $this->rentalProduct('Tenda Mahal', 250000);
 
-        $response = $this->get(route('catalog.index', [
+        $response = $this->get(route('catalog.legacy', [
             'mode' => 'sewa',
             'min_price' => 100000,
         ]));
@@ -61,13 +61,13 @@ class RentalCatalogFilterTest extends TestCase
         $this->assertSame('Arunika', $product->product->brand);
         $this->assertSame('Tahan angin kencang', $product->product->description);
 
-        $this->get(route('catalog.index', ['mode' => 'sewa', 'q' => 'Dome']))
+        $this->get(route('catalog.legacy', ['mode' => 'sewa', 'q' => 'Dome']))
             ->assertOk()->assertSee('Tenda Dome Andalan')->assertDontSee('Matras Tipis');
 
-        $this->get(route('catalog.index', ['mode' => 'sewa', 'q' => 'Arunika']))
+        $this->get(route('catalog.legacy', ['mode' => 'sewa', 'q' => 'Arunika']))
             ->assertOk()->assertSee('Tenda Dome Andalan');
 
-        $this->get(route('catalog.index', ['mode' => 'sewa', 'q' => 'angin']))
+        $this->get(route('catalog.legacy', ['mode' => 'sewa', 'q' => 'angin']))
             ->assertOk()->assertSee('Tenda Dome Andalan');
 
         $this->assertTrue($other->exists);
@@ -81,7 +81,7 @@ class RentalCatalogFilterTest extends TestCase
         $this->rentalProduct('Tenda Besar', 120000, $tenda);
         $this->rentalProduct('Carrier 60L', 70000, $carrier);
 
-        $this->get(route('catalog.index', ['mode' => 'sewa', 'kategori' => 'tenda']))
+        $this->get(route('catalog.legacy', ['mode' => 'sewa', 'kategori' => 'tenda']))
             ->assertOk()->assertSee('Tenda Besar')->assertDontSee('Carrier 60L');
     }
 
@@ -90,7 +90,7 @@ class RentalCatalogFilterTest extends TestCase
         $this->rentalProduct('Tenda Termahal', 300000);
         $this->rentalProduct('Tenda Termurah', 20000);
 
-        $html = $this->get(route('catalog.index', ['mode' => 'sewa', 'sort' => 'harga_terendah']))
+        $html = $this->get(route('catalog.legacy', ['mode' => 'sewa', 'sort' => 'harga_terendah']))
             ->assertOk()->getContent();
 
         $this->assertLessThan(
@@ -103,7 +103,7 @@ class RentalCatalogFilterTest extends TestCase
     {
         $variant = $this->rentalProduct('Tenda Tanpa Unit', 90000);
 
-        $response = $this->get(route('catalog.index', [
+        $response = $this->get(route('catalog.legacy', [
             'mode' => 'sewa',
             'start_date' => now()->addDays(3)->toDateString(),
             'end_date' => now()->addDays(5)->toDateString(),
@@ -121,7 +121,7 @@ class RentalCatalogFilterTest extends TestCase
         $variant = $this->rentalProduct('Tenda Ada Unit', 90000);
         RentalAsset::factory()->for($variant, 'variant')->create();
 
-        $response = $this->get(route('catalog.index', [
+        $response = $this->get(route('catalog.legacy', [
             'mode' => 'sewa',
             'start_date' => now()->addDays(3)->toDateString(),
             'end_date' => now()->addDays(5)->toDateString(),
@@ -134,7 +134,7 @@ class RentalCatalogFilterTest extends TestCase
     {
         $this->rentalProduct('Tenda Mode Default', 90000);
 
-        $this->get(route('catalog.index', ['mode' => 'hacked']))
+        $this->get(route('catalog.legacy', ['mode' => 'hacked']))
             ->assertOk()
             ->assertSee('Tenda Mode Default')
             ->assertSee('KATALOG SEWA');
@@ -145,7 +145,7 @@ class RentalCatalogFilterTest extends TestCase
         $product = Product::factory()->create(['name' => 'Tenda Nonaktif', 'type' => ProductType::Rental]);
         ProductVariant::factory()->for($product)->create(['rental_price_per_day' => 90000, 'is_active' => false]);
 
-        $this->get(route('catalog.index', ['mode' => 'sewa']))
+        $this->get(route('catalog.legacy', ['mode' => 'sewa']))
             ->assertOk()
             ->assertDontSee('Tenda Nonaktif');
     }
@@ -156,7 +156,7 @@ class RentalCatalogFilterTest extends TestCase
         ProductVariant::factory()->for($product)->create(['rental_price_per_day' => 90000]);
 
         $this->assertSame(ProductStatus::Draft, $product->status);
-        $this->get(route('catalog.index', ['mode' => 'sewa']))->assertOk()->assertDontSee('Tenda Draft');
+        $this->get(route('catalog.legacy', ['mode' => 'sewa']))->assertOk()->assertDontSee('Tenda Draft');
     }
 
     private function rentalProduct(string $name, int $price, ?Category $category = null): ProductVariant

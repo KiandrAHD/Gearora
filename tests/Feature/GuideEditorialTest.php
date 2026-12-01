@@ -30,9 +30,9 @@ class GuideEditorialTest extends TestCase
 
         $this->get(route('guides.index'))
             ->assertOk()
-            ->assertSee('Bekal pengetahuan')
-            ->assertSee('Cara Memilih Tenda untuk Pendakian dan Camping')
-            ->assertSee('Panduan unggulan');
+            ->assertSee('Panduan Penggunaan')
+            ->assertSee('Cara Pemasangan & Perawatan Perlengkapan', false)
+            ->assertSee('Panduan Pemasangan & Perawatan Tenda Eiger Stormhaven', false);
     }
 
     public function test_detail_renders_toc_with_heading_anchors_and_safety_note(): void

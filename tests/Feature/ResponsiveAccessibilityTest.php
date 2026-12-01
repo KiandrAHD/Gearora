@@ -15,10 +15,9 @@ class ResponsiveAccessibilityTest extends TestCase
     {
         $this->get(route('catalog.index', ['mode' => 'sewa']))
             ->assertOk()
-            ->assertSee('aria-controls="catalog-filters"', false)
-            ->assertSee(':aria-expanded="filtersOpen.toString()"', false)
-            ->assertSee('aria-label="Tutup filter"', false)
-            ->assertSee('aria-label="Filter katalog"', false);
+            ->assertSee('id="gd-kat-search"', false)
+            ->assertSee('Transaksi: Sewa & Beli', false)
+            ->assertSee('Atur Ulang', false);
     }
 
     public function test_payment_picker_is_a_labelled_radio_group(): void

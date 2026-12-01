@@ -53,7 +53,7 @@ class CustomerRegisterController extends Controller
         $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
 
-        return redirect()->intended(route('home'))
+        return redirect()->intended(route('customer.dashboard'))
             ->with('status', 'Akun berhasil dibuat. Selamat datang di GEARORA.');
     }
 }

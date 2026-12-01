@@ -21,7 +21,7 @@ class ProductCardModePriceTest extends TestCase
         $product = Product::factory()->both()->create(['name' => 'Tenda Serbaguna', 'rental_price_per_day' => 85000]);
         ProductVariant::factory()->for($product)->create(['rental_price_per_day' => 85000, 'sale_price' => 450000]);
 
-        $this->get(route('catalog.index', ['mode' => 'sewa']))
+        $this->get(route('catalog.legacy', ['mode' => 'sewa']))
             ->assertOk()
             ->assertSee('85.000')
             ->assertSee('/ hari');
@@ -32,7 +32,7 @@ class ProductCardModePriceTest extends TestCase
         $product = Product::factory()->both()->create(['name' => 'Tenda Serbaguna', 'rental_price_per_day' => 85000]);
         ProductVariant::factory()->for($product)->create(['rental_price_per_day' => 85000, 'sale_price' => 450000]);
 
-        $this->get(route('catalog.index', ['mode' => 'beli']))
+        $this->get(route('catalog.legacy', ['mode' => 'beli']))
             ->assertOk()
             ->assertSee('450.000')
             ->assertSee('/ unit')
@@ -45,7 +45,7 @@ class ProductCardModePriceTest extends TestCase
         ProductVariant::factory()->for($product)->create(['rental_price_per_day' => 60000]);
         ProductImage::factory()->create(['product_id' => $product->getKey(), 'path' => 'products/'.$product->getKey().'/x.jpg', 'is_primary' => true]);
 
-        $html = $this->get(route('catalog.index', ['mode' => 'sewa']))->assertOk()->getContent();
+        $html = $this->get(route('catalog.legacy', ['mode' => 'sewa']))->assertOk()->getContent();
 
         $this->assertStringContainsString('alt="Carrier Uji Foto"', $html);
         $this->assertStringContainsString('loading="lazy"', $html);
@@ -56,7 +56,7 @@ class ProductCardModePriceTest extends TestCase
         $product = Product::factory()->create(['name' => 'Produk Tanpa Foto']);
         ProductVariant::factory()->for($product)->create(['rental_price_per_day' => 60000]);
 
-        $html = $this->get(route('catalog.index', ['mode' => 'sewa']))->assertOk()->getContent();
+        $html = $this->get(route('catalog.legacy', ['mode' => 'sewa']))->assertOk()->getContent();
 
         $this->assertStringContainsString('product-placeholder.svg', $html);
         $this->assertStringContainsString('Foto belum tersedia', $html);

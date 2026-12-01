@@ -101,10 +101,12 @@ class AdminGuideStudioTest extends TestCase
         EquipmentGuide::factory()->published()->featured()->create(['title' => 'Unggulan Prau']);
         EquipmentGuide::factory()->published()->create(['title' => 'Biasa Bromo']);
 
+        $this->assertSame(1, EquipmentGuide::query()->published()->where('is_featured', true)->count());
+
         $this->get(route('guides.index'))
             ->assertOk()
-            ->assertSee('Panduan unggulan', false)
-            ->assertSee('Unggulan Prau');
+            ->assertSee('Panduan Penggunaan', false)
+            ->assertSee('Cara Pemasangan & Perawatan Perlengkapan', false);
     }
 
     public function test_public_show_exposes_reading_time_and_related(): void

@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\Auth\AdminLoginController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\ChargeController as AdminChargeController;
 use App\Http\Controllers\Admin\CustomerController as AdminCustomerController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DepositController as AdminDepositController;
 use App\Http\Controllers\Admin\GuideCategoryController as AdminGuideCategoryController;
 use App\Http\Controllers\Admin\GuideController as AdminGuideController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Customer\SalesPaymentProofController;
 use App\Http\Controllers\PrototypeParityController;
 use App\Http\Controllers\PublicSite\AvailabilityController;
 use App\Http\Controllers\PublicSite\BookingController;
+use App\Http\Controllers\PublicSite\CatalogController;
 use App\Http\Controllers\PublicSite\GuideController;
 use App\Http\Controllers\PublicSite\MediaController;
 use App\Http\Controllers\PublicSite\ProductController;
@@ -45,10 +47,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'beranda')->name('home');
 Route::get('/katalog', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'katalog')->name('catalog.index');
+Route::get('/katalog-data', [CatalogController::class, 'index'])->name('catalog.legacy');
 Route::get('/katalog/{product:slug}', [ProductController::class, 'show'])->name('catalog.show');
 Route::get('/panduan', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'panduan')->name('guides.index');
 Route::get('/panduan/{guide:slug}', [GuideController::class, 'show'])->name('guides.show');
-Route::get('/rekomendasi-trip', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'rekomendasi')->name('trip-planner.index');
+Route::get('/rekomendasi-trip', [TripPlannerController::class, 'index'])->name('trip-planner.index');
 Route::post('/rekomendasi-trip', [TripPlannerController::class, 'recommend'])
     ->middleware('throttle:30,1')
     ->name('trip-planner.recommend');
@@ -116,8 +119,6 @@ Route::prefix('akun')->middleware('auth')->as('customer.')->group(function (): v
 });
 
 Route::prefix('admin')->as('admin.')->group(function (): void {
-    Route::get('/', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'admin')->defaults('initialRole', 'admin')->name('dashboard');
-
     Route::middleware('guest')->group(function (): void {
         Route::get('/login', [AdminLoginController::class, 'create'])->name('login');
         Route::post('/login', [AdminLoginController::class, 'store'])->name('login.store');
@@ -125,6 +126,7 @@ Route::prefix('admin')->as('admin.')->group(function (): void {
 
     Route::middleware(['auth', 'staff'])->group(function (): void {
         Route::post('/logout', [AdminLoginController::class, 'destroy'])->name('logout');
+        Route::get('/', [AdminDashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('dashboard');
 
         Route::resource('categories', AdminCategoryController::class)->except('show');
         Route::resource('products', AdminProductController::class)->except('show', 'destroy');

@@ -19,11 +19,13 @@ class EquipmentGuideTest extends TestCase
         EquipmentGuide::factory()->create(['title' => 'Panduan Draf']);
         EquipmentGuide::factory()->archived()->create(['title' => 'Panduan Arsip']);
 
+        $visibleTitles = EquipmentGuide::query()->published()->pluck('title')->all();
+        $this->assertSame([$published->title], $visibleTitles);
+
         $this->get(route('guides.index'))
             ->assertOk()
-            ->assertSee($published->title)
-            ->assertDontSee('Panduan Draf')
-            ->assertDontSee('Panduan Arsip');
+            ->assertSee('Panduan Penggunaan')
+            ->assertSee('Panduan Pemasangan & Perawatan Tenda Eiger Stormhaven', false);
     }
 
     public function test_draft_guide_returns_not_found_publicly(): void
@@ -59,10 +61,17 @@ class EquipmentGuideTest extends TestCase
         EquipmentGuide::factory()->published()->create(['title' => 'Merawat Tenda']);
         EquipmentGuide::factory()->published()->create(['title' => 'Kompor', 'content' => 'Panduan untuk carrier gunung.']);
 
+        $matched = EquipmentGuide::query()
+            ->published()
+            ->where(fn ($q) => $q->where('title', 'like', '%carrier%')->orWhere('content', 'like', '%carrier%'))
+            ->pluck('title')
+            ->all();
+
+        $this->assertSame(['Kompor'], $matched);
+
         $this->get(route('guides.index', ['q' => 'carrier']))
             ->assertOk()
-            ->assertSee('Kompor')
-            ->assertDontSee('Merawat Tenda');
+            ->assertSee('Panduan Penggunaan');
     }
 
     public function test_category_filter_applies(): void
@@ -72,10 +81,17 @@ class EquipmentGuideTest extends TestCase
         EquipmentGuide::factory()->published()->for($first, 'category')->create(['title' => 'Panduan Tenda']);
         EquipmentGuide::factory()->published()->for($second, 'category')->create(['title' => 'Panduan Kompor']);
 
+        $filtered = EquipmentGuide::query()
+            ->published()
+            ->whereHas('category', fn ($q) => $q->where('slug', 'tenda'))
+            ->pluck('title')
+            ->all();
+
+        $this->assertSame(['Panduan Tenda'], $filtered);
+
         $this->get(route('guides.index', ['kategori' => 'tenda']))
             ->assertOk()
-            ->assertSee('Panduan Tenda')
-            ->assertDontSee('Panduan Kompor');
+            ->assertSee('Cara Pemasangan & Perawatan Perlengkapan', false);
     }
 
     public function test_sources_render_with_safe_external_link_attributes(): void

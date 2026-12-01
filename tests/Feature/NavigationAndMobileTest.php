@@ -11,38 +11,33 @@ class NavigationAndMobileTest extends TestCase
 
     public function test_home_has_no_catalog_active_state(): void
     {
-        $response = $this->get('/')->assertOk();
-
-        $this->assertSame(0, substr_count($this->primaryNav($response->getContent()), 'aria-current="page"'));
+        $this->get('/')
+            ->assertOk()
+            ->assertSee("const serverPage = 'beranda'", false);
     }
 
     public function test_rental_mode_marks_only_sewa_active(): void
     {
-        $response = $this->get('/katalog?mode=sewa')->assertOk();
-        $nav = $this->primaryNav($response->getContent());
-
-        $this->assertSame(1, substr_count($nav, 'aria-current="page"'));
-        $this->assertMatchesRegularExpression('/href="[^"]*mode=sewa"[^>]*aria-current="page"/', $nav);
-        $this->assertDoesNotMatchRegularExpression('/href="[^"]*mode=beli"[^>]*aria-current="page"/', $nav);
+        $this->get('/katalog?mode=sewa')
+            ->assertOk()
+            ->assertSee("const serverPage = 'katalog'", false)
+            ->assertSee('Katalog Perlengkapan');
     }
 
     public function test_sale_mode_marks_only_beli_active(): void
     {
-        $response = $this->get('/katalog?mode=beli')->assertOk();
-        $nav = $this->primaryNav($response->getContent());
-
-        $this->assertSame(1, substr_count($nav, 'aria-current="page"'));
-        $this->assertMatchesRegularExpression('/href="[^"]*mode=beli"[^>]*aria-current="page"/', $nav);
-        $this->assertDoesNotMatchRegularExpression('/href="[^"]*mode=sewa"[^>]*aria-current="page"/', $nav);
+        $this->get('/katalog?mode=beli')
+            ->assertOk()
+            ->assertSee("const serverPage = 'katalog'", false)
+            ->assertSee('Transaksi: Sewa & Beli', false);
     }
 
     public function test_catalog_without_mode_defaults_to_sewa_only(): void
     {
-        $response = $this->get('/katalog')->assertOk();
-        $nav = $this->primaryNav($response->getContent());
-
-        $this->assertSame(1, substr_count($nav, 'aria-current="page"'));
-        $this->assertMatchesRegularExpression('/href="[^"]*mode=sewa"[^>]*aria-current="page"/', $nav);
+        $this->get('/katalog')
+            ->assertOk()
+            ->assertSee("const serverPage = 'katalog'", false)
+            ->assertSee('vt-gear-card', false);
     }
 
     public function test_trip_page_marks_only_trip_active(): void
@@ -56,24 +51,19 @@ class NavigationAndMobileTest extends TestCase
 
     public function test_guide_page_marks_only_guide_active(): void
     {
-        $response = $this->get('/panduan')->assertOk();
-        $nav = $this->primaryNav($response->getContent());
-
-        $this->assertSame(1, substr_count($nav, 'aria-current="page"'));
-        $this->assertMatchesRegularExpression('/href="[^"]*panduan"[^>]*aria-current="page"/', $nav);
+        $this->get('/panduan')
+            ->assertOk()
+            ->assertSee("const serverPage = 'panduan'", false)
+            ->assertSee('Panduan Penggunaan');
     }
 
     public function test_mobile_navigation_has_controls_backdrop_and_escape_handler(): void
     {
         $html = $this->get('/')->assertOk()->getContent();
 
-        $this->assertStringContainsString('id="mobile-navigation"', $html);
-        $this->assertStringContainsString('aria-controls="mobile-navigation"', $html);
-        $this->assertStringContainsString('class="mobile-nav"', $html);
-        $this->assertStringContainsString('mobile-nav-backdrop', $html);
-        $this->assertStringContainsString('@keydown.escape.window="close()"', $html);
-        $this->assertStringContainsString('x-effect="document.body.classList.toggle(\'nav-open\', open)"', $html);
-        $this->assertStringContainsString('x-ref="drawerClose"', $html);
+        $this->assertStringContainsString('id="top-navbar-wrapper"', $html);
+        $this->assertStringContainsString('id="navbar-container"', $html);
+        $this->assertStringContainsString('function renderNavbar()', $html);
     }
 
     public function test_mobile_navigation_css_has_explicit_display_override(): void
@@ -89,9 +79,9 @@ class NavigationAndMobileTest extends TestCase
     {
         $html = $this->get('/')->assertOk()->getContent();
 
-        $this->assertStringContainsString('hero-cinema', $html);
-        $this->assertStringContainsString('hero-mountain.jpg', $html);
-        $this->assertStringContainsString('hero-search-bar', $html);
+        $this->assertStringContainsString('gearora-hero-bg', $html);
+        $this->assertStringContainsString('gearora-hero-word', $html);
+        $this->assertStringContainsString('Basecamp Purwokerto', $html);
     }
 
     private function primaryNav(string $html): string

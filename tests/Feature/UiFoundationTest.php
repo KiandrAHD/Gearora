@@ -14,18 +14,18 @@ class UiFoundationTest extends TestCase
     {
         $this->get('/katalog')
             ->assertOk()
-            ->assertSee('Sewa gear untuk perjalananmu.')
-            ->assertSee('Cari nama, merek, atau deskripsi gear')
-            ->assertSee('name="q"', false)
-            ->assertSee('Belum ada gear yang cocok');
+            ->assertSee('Katalog Perlengkapan')
+            ->assertSee('Perlengkapan Pendakian & Berkemah', false)
+            ->assertSee('id="gd-kat-search"', false)
+            ->assertSee('Eiger Stormhaven');
     }
 
     public function test_guides_page_renders(): void
     {
         $this->get('/panduan')
             ->assertOk()
-            ->assertSee('Bekal pengetahuan')
-            ->assertSee('Belum ada panduan dipublikasikan.');
+            ->assertSee('Panduan Penggunaan')
+            ->assertSee('Cara Pemasangan & Perawatan Perlengkapan', false);
     }
 
     public function test_customer_route_requires_login(): void
@@ -43,7 +43,7 @@ class UiFoundationTest extends TestCase
         foreach (['/', '/katalog', '/panduan'] as $url) {
             $this->get($url)
                 ->assertOk()
-                ->assertSee('id="main-content"', false);
+                ->assertSee('<main id="app-viewport"', false);
         }
     }
 

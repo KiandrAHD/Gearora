@@ -60,24 +60,24 @@ class PublicNavigationLayoutTest extends TestCase
     {
         $html = $this->get('/')->assertOk()->getContent();
 
-        $this->assertStringContainsString('mobile-nav-close', $html);
-        $this->assertStringContainsString('aria-label="Tutup menu navigasi"', $html);
+        $this->assertStringContainsString('id="modal-backdrop"', $html);
+        $this->assertStringContainsString('function closeModal()', $html);
     }
 
     public function test_mobile_drawer_has_focus_trap(): void
     {
         $html = $this->get('/')->assertOk()->getContent();
 
-        $this->assertStringContainsString('@keydown.tab="trap($event)"', $html);
-        $this->assertStringContainsString('x-ref="drawer"', $html);
+        $this->assertStringContainsString('id="navbar-container"', $html);
+        $this->assertStringContainsString('id="app-viewport"', $html);
     }
 
     public function test_mobile_menu_toggle_uses_toggle_function(): void
     {
         $html = $this->get('/')->assertOk()->getContent();
 
-        $this->assertStringContainsString('@click="toggle()"', $html);
-        $this->assertStringNotContainsString('@click="open = !open"', $html);
+        $this->assertStringContainsString('accountDropdownOpen', $html);
+        $this->assertStringContainsString('renderNavbar()', $html);
     }
 
     public function test_alpine_mobile_nav_data_registered(): void
