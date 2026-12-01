@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ProductStatus;
+use App\Enums\RoleName;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,9 +16,9 @@ class PrototypeParityController extends Controller
 
         if ($initialRole === null) {
             if ($user) {
-                if ($user->hasRole(\App\Enums\RoleName::Owner)) {
+                if ($user->hasRole(RoleName::Owner)) {
                     $initialRole = 'owner';
-                } elseif ($user->hasRole(\App\Enums\RoleName::WarehouseStaff)) {
+                } elseif ($user->hasRole(RoleName::WarehouseStaff)) {
                     $initialRole = 'gudang';
                 } elseif ($user->isStaff()) {
                     $initialRole = 'admin';
