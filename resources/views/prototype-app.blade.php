@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -719,8 +719,6 @@
           rgba(255, 255, 255, 0.95) 100%
         );
       contain: layout style;
-      content-visibility: auto;
-      contain-intrinsic-size: auto 420px;
       box-shadow:
         inset 1px 1px 0 rgba(255, 255, 255, 0.95),
         0 14px 32px -18px rgba(36, 48, 37, 0.16);
@@ -919,6 +917,7 @@
       .apple-glass-hero { background: rgba(30, 42, 32, 0.88); backdrop-filter: none; -webkit-backdrop-filter: none; }
       .apple-glass-scrolled { background: rgba(248, 246, 238, 0.97); backdrop-filter: none; -webkit-backdrop-filter: none; }
       .apple-glass-dark { background: rgba(30, 40, 31, 0.94); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      .gr-hero-frost { background: linear-gradient(160deg, rgba(30, 42, 32, 0.78) 0%, rgba(18, 26, 19, 0.86) 100%); backdrop-filter: none; -webkit-backdrop-filter: none; }
       .vt-gear-card { transform: none; }
       .vt-rim, .vt-glare { display: none; }
       .lgs__aurora span { animation: none; mix-blend-mode: normal; }
@@ -947,9 +946,7 @@
       border: 1px solid rgba(255, 255, 255, 0.34);
       background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.03) 62%),
-        rgba(38, 50, 40, 0.82);
-      -webkit-backdrop-filter: blur(12px) saturate(150%);
-      backdrop-filter: blur(12px) saturate(150%);
+        rgba(38, 50, 40, 0.92);
       color: #F8F6EE;
       font-size: 12px;
       font-weight: 600;
@@ -1057,43 +1054,37 @@
     }
 
     .gr-btn-glass-light {
-      background: rgba(255, 255, 255, 0.68);
-      backdrop-filter: blur(16px) saturate(150%);
-      -webkit-backdrop-filter: blur(16px) saturate(150%);
+      background: rgba(255, 255, 255, 0.88);
       border: 1px solid rgba(217, 201, 178, 0.95);
-      box-shadow: 0 6px 18px -6px rgba(46, 58, 47, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 12px -6px rgba(46, 58, 47, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
       color: #2E3A2F;
-      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
     }
     .gr-btn-glass-light:hover {
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.96);
       border-color: #6B7F5B;
       transform: translateY(-1px);
     }
     .gr-btn-glass-pine {
-      background: rgba(46, 58, 47, 0.84);
-      backdrop-filter: blur(16px) saturate(150%);
-      -webkit-backdrop-filter: blur(16px) saturate(150%);
+      background: rgba(46, 58, 47, 0.94);
       border: 1px solid rgba(248, 246, 238, 0.24);
-      box-shadow: 0 10px 24px -8px rgba(30, 40, 31, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+      box-shadow: 0 6px 16px -8px rgba(30, 40, 31, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       color: #F8F6EE;
-      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, transform 0.2s ease;
     }
     .gr-btn-glass-pine:hover {
-      background: rgba(46, 58, 47, 0.96);
+      background: rgba(46, 58, 47, 1);
       transform: translateY(-1px);
     }
     .gr-btn-glass-frost {
-      background: rgba(248, 246, 238, 0.16);
-      backdrop-filter: blur(16px) saturate(150%);
-      -webkit-backdrop-filter: blur(16px) saturate(150%);
-      border: 1px solid rgba(248, 246, 238, 0.32);
-      box-shadow: 0 8px 22px -6px rgba(10, 16, 11, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      background: rgba(248, 246, 238, 0.20);
+      border: 1px solid rgba(248, 246, 238, 0.34);
+      box-shadow: 0 6px 16px -6px rgba(10, 16, 11, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.30);
       color: #F8F6EE;
-      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
     }
     .gr-btn-glass-frost:hover {
-      background: rgba(248, 246, 238, 0.26);
+      background: rgba(248, 246, 238, 0.30);
       border-color: rgba(248, 246, 238, 0.55);
       transform: translateY(-1px);
     }
@@ -1112,9 +1103,9 @@
 
     /* Split-Glass Hero (50% Left Frosted Blur / 50% Right Clear HD Nature) */
     .gr-hero-frost {
-      background: linear-gradient(160deg, rgba(46, 58, 47, 0.34) 0%, rgba(19, 28, 21, 0.56) 100%);
-      backdrop-filter: blur(22px) saturate(125%);
-      -webkit-backdrop-filter: blur(22px) saturate(125%);
+      background: linear-gradient(160deg, rgba(46, 58, 47, 0.44) 0%, rgba(19, 28, 21, 0.64) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       border-right: 1px solid rgba(248, 246, 238, 0.24);
     }
     .gr-split-word {
@@ -2827,7 +2818,8 @@
       const heroCopy = document.getElementById('gearora-hero-copy');
       const heroHint = document.getElementById('gearora-hero-hint');
 
-      if (heroBg || heroWord || heroCopy) {
+      const canParallax = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      if (canParallax && (heroBg || heroWord || heroCopy)) {
         let scrollTicking = false;
         let heroSettled = false;
         flooScrollHandler = () => {
@@ -2926,7 +2918,7 @@
               return `
                 <button
                   onclick="goPage('${item.id}')"
-                  class="px-3.5 py-1.5 rounded-full text-xs font-medium backdrop-blur-md transition-all duration-300 ${isActive ? activeItemClass : inactiveItemClass}"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors duration-200 ${isActive ? activeItemClass : inactiveItemClass}"
                 >
                   ${item.label}
                 </button>
