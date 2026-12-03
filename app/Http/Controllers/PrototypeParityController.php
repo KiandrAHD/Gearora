@@ -5,14 +5,27 @@ namespace App\Http\Controllers;
 use App\Enums\ProductStatus;
 use App\Enums\RoleName;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\WebFiksDatabaseService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PrototypeParityController extends Controller
 {
-    public function show(Request $request, string $initialPage = 'beranda', ?string $initialRole = null): View
-    {
+    public function show(
+        Request $request,
+        WebFiksDatabaseService $webFiksDb,
+        string $initialPage = 'beranda',
+        ?string $initialRole = null,
+    ): View {
         $user = $request->user();
+        if (! $user && $request->session()->has('webfiks_user_id')) {
+            try {
+                $user = User::query()->find($request->session()->get('webfiks_user_id'));
+            } catch (\Throwable) {
+                $user = null;
+            }
+        }
 
         if ($initialRole === null) {
             if ($user) {
@@ -38,12 +51,16 @@ class PrototypeParityController extends Controller
 
         $productId = (int) $request->query('product_id', 3);
 
-        // Provide active database products as supplementary metadata while keeping the 6 signature curated products
         $dbProductsCount = 0;
+        $liveDbState = null;
         try {
             $dbProductsCount = Product::query()->where('status', ProductStatus::Active->value)->count();
+            if ($webFiksDb->isInitialized()) {
+                $liveDbState = $webFiksDb->buildLiveState($user);
+            }
         } catch (\Throwable) {
             $dbProductsCount = 0;
+            $liveDbState = null;
         }
 
         return view('prototype-app', [
@@ -53,6 +70,7 @@ class PrototypeParityController extends Controller
             'authUserName' => $user?->name ?? 'Heikmatiar R.',
             'authUserEmail' => $user?->email ?? '541251139@student.smktelkom-pwt.sch.id',
             'dbProductsCount' => $dbProductsCount,
+            'liveDbState' => $liveDbState,
         ]);
     }
 }

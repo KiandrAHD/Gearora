@@ -1,0 +1,1851 @@
+{
+  "categories": [
+    {
+      "id": "Tenda",
+      "code": "GR-CAT//01",
+      "elev": "2.500–3.700 MDPL",
+      "name": "Tenda & Shelter",
+      "count": 3,
+      "tag": "STORM SHELTER",
+      "img": "/images/products/tenda/1-tenda-1.jpg",
+      "desc": "Tenda double-layer tahan badai & kabut tebal pegunungan."
+    },
+    {
+      "id": "Carrier",
+      "code": "GR-CAT//02",
+      "elev": "MULTI-DAY TREK",
+      "name": "Tas & Carrier",
+      "count": 3,
+      "tag": "LOAD HAULER",
+      "img": "/images/products/backpack-carrier/1-backpack-carrier-1.jpg",
+      "desc": "Carrier ultralight & heavy-load 38L hingga 75L ergonomis."
+    },
+    {
+      "id": "Sleeping Bag",
+      "code": "GR-CAT//03",
+      "elev": "-5°C COMFORT",
+      "name": "Sleeping Bag & Matras",
+      "count": 3,
+      "tag": "THERMAL CORE",
+      "img": "/images/products/sleeping-bag/1-sleeping-bag-1.jpg",
+      "desc": "Kantong tidur bulu angsa, polar termal, & bantal/matras puncak dingin."
+    },
+    {
+      "id": "Jaket",
+      "code": "GR-CAT//04",
+      "elev": "WIND & RAIN SHELL",
+      "name": "Jaket & Apparel",
+      "count": 3,
+      "tag": "OUTER ARMOR",
+      "img": "/images/products/jacket/1-jacket-1.jpg",
+      "desc": "Jaket GORE-TEX waterproof, down parka, & windbreaker ekspedisi."
+    },
+    {
+      "id": "Sepatu",
+      "code": "GR-CAT//05",
+      "elev": "ROCK & MUD GRIP",
+      "name": "Sepatu & Trail Run",
+      "count": 4,
+      "tag": "ALL-TERRAIN",
+      "img": "/images/products/hiking-shoes/1-hiking-shoes-1.jpg",
+      "desc": "Sepatu trekking ankle-support & trail running anti selip di jalur akar & batu."
+    },
+    {
+      "id": "Masak & Lampu",
+      "code": "GR-CAT//06",
+      "elev": "BASECAMP UTILS",
+      "name": "Kompor & Penerangan",
+      "count": 4,
+      "tag": "FIELD SUPPLY",
+      "img": "/images/products/stove-portable/1-stove-portable-1.jpg",
+      "desc": "Kompor portable windproof, cookset nesting, headlamp, & senter taktis."
+    },
+    {
+      "id": "Trekking & Aksesori",
+      "code": "GR-CAT//07",
+      "elev": "SUMMIT SUPPORT",
+      "name": "Trekking Pole & Aksesori",
+      "count": 4,
+      "tag": "TRAIL ESSENTIALS",
+      "img": "/images/products/tracking-pole/1-tracking-pole-1.jpg",
+      "desc": "Trekking pole carbon, sarung tangan gunung, topi rimba, & tripod ekspedisi."
+    }
+  ],
+  "products": [
+    {
+      "id": 1,
+      "serial": "GR-EQ//TND-01",
+      "brand": "EIGER",
+      "elevGrade": "3.428 MDPL · STORMPROOF",
+      "name": "Eiger Stormhaven",
+      "category": "Tenda",
+      "rentPrice": 80000,
+      "buyPrice": 1250000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 4,
+      "totalStock": 9,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Kapasitas Tenda",
+      "sizeOptions": [
+        {
+          "label": "2P",
+          "stock": 3
+        },
+        {
+          "label": "4P",
+          "stock": 4
+        },
+        {
+          "label": "6P",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "4P",
+      "size": "Opsi Size: 2P (3) · 4P (4) · 6P (2)",
+      "condition": "Baik · Lulus Uji Waterproof PU3000",
+      "img": "/images/products/tenda/1-tenda-1.jpg",
+      "gallery": [
+        "/images/products/tenda/1-tenda-1.jpg",
+        "/images/products/tenda/2-tenda-2.jpg",
+        "/images/editorial/story-alpine.jpg"
+      ],
+      "specs": "Outer Fly: 210T Ripstop Polyester PU 3000mm · Frame: Aluminum Alloy 8.5mm · Pasak: 14 pcs Duralumin.",
+      "guideTitle": "Panduan Pemasangan & Perawatan Tenda Eiger Stormhaven",
+      "guideTime": "± 8 Menit Pemasangan · 2 Orang",
+      "guideSteps": [
+        {
+          "step": "01 · Tapak & Footprint",
+          "desc": "Bersihkan area dari batu tajam/ranting, bentangkan footprint/alas, lalu gelar inner tent menghadap arah angin."
+        },
+        {
+          "step": "02 · Rangkai Frame Alloy",
+          "desc": "Sambungkan 2 batang frame aluminum alloy secara menyilang, masukkan ujung pin ke lubang grommet di 4 sudut tenda."
+        },
+        {
+          "step": "03 · Kaitkan Klip & Flysheet",
+          "desc": "Pasang klip inner tent ke frame, lalu tudungkan flysheet luar (PU 3000mm) dan kencangkan buckle di keempat sudut."
+        },
+        {
+          "step": "04 · Pasak & Tali Badai",
+          "desc": "Tancapkan 14 pasak duralumin miring 45° dan tarik guyline (tali badai) agar air hujan tidak menggenang."
+        }
+      ],
+      "guideWarning": "Jangan menyalakan kompor di dalam inner tent & pastikan kain tenda dikeringkan/dianginkan sebelum dilipat kembali ke tas."
+    },
+    {
+      "id": 2,
+      "serial": "GR-EQ//CRR-02",
+      "brand": "OSPREY",
+      "elevGrade": "ANTI-GRAVITY · ERGO TORSO",
+      "name": "Osprey Atmos AG",
+      "category": "Carrier",
+      "rentPrice": 60000,
+      "buyPrice": 1150000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 5,
+      "totalStock": 10,
+      "rentedStock": 3,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Liter / Torso",
+      "sizeOptions": [
+        {
+          "label": "50L (S/M)",
+          "stock": 3
+        },
+        {
+          "label": "65L (M/L)",
+          "stock": 5
+        },
+        {
+          "label": "75L (XL)",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "65L (M/L)",
+      "size": "Opsi Size: 50L (3) · 65L (5) · 75L (2)",
+      "condition": "Baik · Buckle & Backsystem Utuh",
+      "img": "/images/products/backpack-carrier/1-backpack-carrier-1.jpg",
+      "gallery": [
+        "/images/products/backpack-carrier/1-backpack-carrier-1.jpg",
+        "/images/products/backpack-carrier/2-backpack-carrier-2.jpg"
+      ],
+      "specs": "Material: High-Tenacity Nylon · Backsystem: Anti-Gravity 3D Suspended Mesh · Termasuk Raincover bawaan.",
+      "guideTitle": "Panduan Packing & Penyetelan Torso Osprey Atmos AG",
+      "guideTime": "± 5 Menit Penyetelan Backsystem",
+      "guideSteps": [
+        {
+          "step": "01 · Zona Bawah (Ringan)",
+          "desc": "Masukkan sleeping bag dan pakaian ganti di kompartemen dasar carrier sebagai bantalan."
+        },
+        {
+          "step": "02 · Zona Tengah (Berat)",
+          "desc": "Letakkan tenda, logistik makanan, dan kompor menempel dekat punggung agar titik gravitasi stabil."
+        },
+        {
+          "step": "03 · Zona Atas (Akses Cepat)",
+          "desc": "Simpan jas hujan, headlamp, P3K, dan camilan di kepala carrier (top lid)."
+        },
+        {
+          "step": "04 · Kunci Hipbelt & Sternum",
+          "desc": "Kencangkan sabuk pinggang (hipbelt) hingga 70% beban bertumpu di pinggul, baru sesuaikan shoulder strap."
+        }
+      ],
+      "guideWarning": "Gunakan raincover bawaan di kantong bawah saat hujan/kabut tebal, dan jangan mengangkat carrier hanya dari satu tali bahu."
+    },
+    {
+      "id": 3,
+      "serial": "GR-EQ//JKT-03",
+      "brand": "ARC'TERYX",
+      "elevGrade": "GORE-TEX PRO · H2O SHELL",
+      "name": "Arc'teryx Beta AR",
+      "category": "Jaket",
+      "rentPrice": 50000,
+      "buyPrice": 1450000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 5,
+      "totalStock": 15,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Jaket (Unisex)",
+      "sizeOptions": [
+        {
+          "label": "S",
+          "stock": 2
+        },
+        {
+          "label": "M",
+          "stock": 4
+        },
+        {
+          "label": "L",
+          "stock": 5
+        },
+        {
+          "label": "XL",
+          "stock": 3
+        },
+        {
+          "label": "XXL",
+          "stock": 1
+        }
+      ],
+      "defaultSize": "L",
+      "size": "Opsi Size: S (2) · M (4) · L (5) · XL (3) · XXL (1)",
+      "condition": "Baik · Seam-Seal Steril & Rapat",
+      "img": "/images/products/jacket/1-jacket-1.jpg",
+      "gallery": [
+        "/images/products/jacket/1-jacket-1.jpg",
+        "/images/products/jacket/10-jacket-10.jpg"
+      ],
+      "specs": "Membran 3-Layer GORE-TEX Waterproof 28.000mm · Windproof 100% · Ventilasi Pit-Zip · StormHood.",
+      "guideTitle": "Panduan Layering & Penggunaan Jaket Arc'teryx Beta AR",
+      "guideTime": "Sistem 3-Layer Pendakian",
+      "guideSteps": [
+        {
+          "step": "01 · Base Layer",
+          "desc": "Gunakan pakaian dalam berbahan quick-dry/merino (hindari katun yang menyerap keringat)."
+        },
+        {
+          "step": "02 · Mid Layer (Insulasi)",
+          "desc": "Tambahkan fleece/inner polar saat suhu turun di bawah 12°C."
+        },
+        {
+          "step": "03 · Outer Shell & Pit-Zip",
+          "desc": "Kenakan jaket Arc'teryx Beta AR sebagai penahan angin/hujan; buka ritsleting ketiak (pit-zip) saat menanjak."
+        },
+        {
+          "step": "04 · Pengaturan Hood & Cuff",
+          "desc": "Tarik stopper tudung kepala dan velcro pergelangan tangan agar air hujan tidak merembes."
+        }
+      ],
+      "guideWarning": "Jangan mencuci jaket dengan deterjen pelembut (softener) atau menyetrika membran waterproof."
+    },
+    {
+      "id": 4,
+      "serial": "GR-EQ//BOT-04",
+      "brand": "SALOMON",
+      "elevGrade": "CONTAGRIP · ANKLE LOCK",
+      "name": "Salomon Quest 4 GTX",
+      "category": "Sepatu",
+      "rentPrice": 55000,
+      "buyPrice": 1120000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 4,
+      "totalStock": 12,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Sepatu (EUR)",
+      "sizeOptions": [
+        {
+          "label": "39",
+          "stock": 1
+        },
+        {
+          "label": "40",
+          "stock": 2
+        },
+        {
+          "label": "41",
+          "stock": 3
+        },
+        {
+          "label": "42",
+          "stock": 4
+        },
+        {
+          "label": "43",
+          "stock": 2
+        },
+        {
+          "label": "44",
+          "stock": 1
+        }
+      ],
+      "defaultSize": "42",
+      "size": "Opsi Size: 39 (1) · 40 (2) · 41 (3) · 42 (4) · 43 (2) · 44 (1)",
+      "condition": "Baik · Outsole Tebal & Steril",
+      "img": "/images/products/hiking-shoes/1-hiking-shoes-1.jpg",
+      "gallery": [
+        "/images/products/hiking-shoes/1-hiking-shoes-1.jpg",
+        "/images/products/hiking-shoes/10-hiking-shoes-10.jpg"
+      ],
+      "specs": "Upper: Nubuck Leather + GORE-TEX Membrane · Outsole: All-Terrain Contagrip · 4D Advanced Chassis.",
+      "guideTitle": "Panduan Pemakaian & Ikatan Tali Sepatu Salomon Quest 4 GTX",
+      "guideTime": "Teknik Heel-Lock Lacing",
+      "guideSteps": [
+        {
+          "step": "01 · Kaos Kaki Trekking",
+          "desc": "Gunakan kaos kaki tebal di atas mata kaki untuk mencegah lecet (blister)."
+        },
+        {
+          "step": "02 · Saat Menanjak",
+          "desc": "Longgarkan sedikit ikatan di kait paling atas agar pergelangan kaki fleksibel melangkah."
+        },
+        {
+          "step": "03 · Saat Turun Gunung",
+          "desc": "Kencangkan simpul pengunci tumit (heel-lock) agar jari kaki tidak menabrak ujung depan sepatu."
+        },
+        {
+          "step": "04 · Pembersihan Lumpur",
+          "desc": "Cukup bilas lumpur di outsole; jangan menjemur sepatu kulit langsung di dekat bara api unggun."
+        }
+      ],
+      "guideWarning": "Jangan mengeringkan sepatu di atas bara api karena dapat merusak lem outsole Contagrip."
+    },
+    {
+      "id": 5,
+      "serial": "GR-EQ//SLB-05",
+      "brand": "NATUREHIKE",
+      "elevGrade": "-5°C · THERMAL MUMMY",
+      "name": "Naturehike Polar Down",
+      "category": "Sleeping Bag",
+      "rentPrice": 30000,
+      "buyPrice": 420000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 6,
+      "totalStock": 10,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Panjang Badan",
+      "sizeOptions": [
+        {
+          "label": "Regular (≤175cm)",
+          "stock": 6
+        },
+        {
+          "label": "Long (≤190cm)",
+          "stock": 4
+        }
+      ],
+      "defaultSize": "Regular (≤175cm)",
+      "size": "Opsi Size: Regular (6) · Long (4)",
+      "condition": "Baik · Sanitasi Uap & Bersih",
+      "img": "/images/products/sleeping-bag/1-sleeping-bag-1.jpg",
+      "gallery": [
+        "/images/products/sleeping-bag/1-sleeping-bag-1.jpg",
+        "/images/products/sleeping-bag/2-sleeping-bag-2.jpg"
+      ],
+      "specs": "Comfort Rating: 0°C s.d. -5°C · Inner: Thermal Down & Fleece · Outer: 400T Water-Repellent Nylon.",
+      "guideTitle": "Panduan Tidur Hangat & Cara Menggulung Naturehike Polar Down",
+      "guideTime": "Isolasi Termal Maksimal",
+      "guideSteps": [
+        {
+          "step": "01 · Gunakan Matras Alas",
+          "desc": "Selalu gelar matras di bawah sleeping bag agar hawa dingin tanah tidak menyerap panas tubuh."
+        },
+        {
+          "step": "02 · Kembangkan Loft 10 Menit",
+          "desc": "Keluarkan sleeping bag dari kantong kompresi 10 menit sebelum tidur agar serat termal mengembang."
+        },
+        {
+          "step": "03 · Tarik Drawcord Tudung",
+          "desc": "Kencangkan tali kerut di sekitar kepala dan leher untuk mengunci udara hangat di dalam."
+        },
+        {
+          "step": "04 · Masukkan ke Stuff Sack",
+          "desc": "Saat mengemas, masukkan dari bagian kaki lebih dulu sambil ditekan agar udara keluar."
+        }
+      ],
+      "guideWarning": "Selalu lapisi bagian luar dengan drybag/plastik di dalam carrier agar tetap kering 100%."
+    },
+    {
+      "id": 6,
+      "serial": "GR-EQ//STV-06",
+      "brand": "KOVEA",
+      "elevGrade": "3200W · ROTARY FLAME",
+      "name": "Kovea Spider Pro",
+      "category": "Masak & Lampu",
+      "rentPrice": 25000,
+      "buyPrice": 310000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 5,
+      "totalStock": 6,
+      "rentedStock": 1,
+      "hasSize": false,
+      "sizeLabel": "Paket Standar",
+      "sizeOptions": [
+        {
+          "label": "All-Size (Set Cookset)",
+          "stock": 5
+        }
+      ],
+      "defaultSize": "All-Size (Set Cookset)",
+      "size": "All-Size · Tersedia 5 Set Lengkap",
+      "condition": "Baik · Pemantik Piezo Aktif",
+      "img": "/images/products/stove-portable/1-stove-portable-1.jpg",
+      "gallery": [
+        "/images/products/stove-portable/1-stove-portable-1.jpg",
+        "/images/products/headlamp/1-headlamp-1.jpg"
+      ],
+      "specs": "Daya Api: 3200W Anti-Flare Preheating Tube · Material: Stainless & Aluminum · Berat Total: 480g.",
+      "guideTitle": "Panduan Aman Menyalakan Kompor Kovea Spider Pro",
+      "guideTime": "Protokol Keamanan Api",
+      "guideSteps": [
+        {
+          "step": "01 · Tutup Katup Dulu",
+          "desc": "Pastikan keran pengatur gas dalam posisi tertutup penuh (+) sebelum memasang tabung gas."
+        },
+        {
+          "step": "02 · Pasang di Permukaan Rata",
+          "desc": "Buka kaki penyangga panci penuh dan kunci tabung gas hingga tidak terdengar desisan."
+        },
+        {
+          "step": "03 · Nyalakan Pemantik Piezo",
+          "desc": "Putar keran gas perlahan 1/4 putaran lalu tekan tombol pemantik hingga api biru menyala stabil."
+        },
+        {
+          "step": "04 · Lepas Tabung Setelah Dingin",
+          "desc": "Matikan keran gas, tunggu tungku dingin 3 menit, lalu lepaskan tabung sebelum dikemas."
+        }
+      ],
+      "guideWarning": "Wajib digunakan di luar tenda atau di area vestibule terbuka dengan sirkulasi udara lancar."
+    },
+    {
+      "id": 7,
+      "serial": "GR-EQ//TND-07",
+      "brand": "NATUREHIKE",
+      "elevGrade": "ULTRALIGHT 20D · SILNYLON",
+      "name": "Naturehike Cloud Up Ultralight",
+      "category": "Tenda",
+      "rentPrice": 70000,
+      "buyPrice": 1480000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 5,
+      "totalStock": 8,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Kapasitas Ultralight",
+      "sizeOptions": [
+        {
+          "label": "1P Solo",
+          "stock": 2
+        },
+        {
+          "label": "2P Ultralight",
+          "stock": 5
+        },
+        {
+          "label": "3P Trek",
+          "stock": 3
+        }
+      ],
+      "defaultSize": "2P Ultralight",
+      "size": "Opsi Size: 1P (2) · 2P (5) · 3P (3)",
+      "condition": "Baik · Frame DAC Y-Pole & Footprint Lengkap",
+      "img": "/images/products/tenda/3-tenda-3.jpg",
+      "gallery": [
+        "/images/products/tenda/3-tenda-3.jpg",
+        "/images/products/tenda/4-tenda-4.jpg",
+        "/images/products/tenda/5-tenda-5.jpg"
+      ],
+      "specs": "Flysheet: 20D Silicone Coated Nylon PU 4000mm · Pole: 7001 Aluminum Y-Structure · Bobot: 1.45 kg.",
+      "guideTitle": "Panduan Mendirikan Tenda Naturehike Cloud Up Y-Pole",
+      "guideTime": "± 5 Menit Pemasangan Cepat · 1 Orang",
+      "guideSteps": [
+        {
+          "step": "01 · Gelar Footprint & Inner",
+          "desc": "Bentangkan footprint sesuai bentuk heksagonal inner tent dan pasak kedua sudut belakang."
+        },
+        {
+          "step": "02 · Rangkai Satu Frame Y-Pole",
+          "desc": "Sambungkan rangkaian frame Y-Pole tunggal hingga terkunci otomatis oleh shock-cord."
+        },
+        {
+          "step": "03 · Cantolkan Hook Inner",
+          "desc": "Pasang seluruh kait plastik inner tent ke batang Y-Pole sampai kubah berdiri tegak."
+        },
+        {
+          "step": "04 · Tutup Flysheet & Vestibule",
+          "desc": "Pasang flysheet 20D Silnylon, kaitkan buckle sudut, dan tarik pasak vestibule depan."
+        }
+      ],
+      "guideWarning": "Hindari menarik ritsleting vestibule secara paksa saat kain flysheet terlalu tegang."
+    },
+    {
+      "id": 8,
+      "serial": "GR-EQ//TND-08",
+      "brand": "REI CO-OP",
+      "elevGrade": "BASECAMP DOME · WIND-SHIELD",
+      "name": "REI Co-op Base Camp Dome",
+      "category": "Tenda",
+      "rentPrice": 110000,
+      "buyPrice": 2450000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 3,
+      "totalStock": 6,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Kapasitas Tim / Keluarga",
+      "sizeOptions": [
+        {
+          "label": "4P Dome",
+          "stock": 3
+        },
+        {
+          "label": "6P Expedition",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "4P Dome",
+      "size": "Opsi Size: 4P (3) · 6P (2)",
+      "condition": "Baik · 4-Pole Geodesic Tahan Angin Kencang",
+      "img": "/images/products/tenda/6-tenda-6.jpg",
+      "gallery": [
+        "/images/products/tenda/6-tenda-6.jpg",
+        "/images/products/tenda/7-tenda-7.jpg",
+        "/images/products/tenda/8-tenda-8.jpg"
+      ],
+      "specs": "Struktur 4-Pole Geodesic Dome · 2 Pintu Vestibule Luas · Rainfly 75D Polyester Taffeta PU 3500mm.",
+      "guideTitle": "Panduan Pemasangan Tenda Tim REI Co-op Base Camp Dome",
+      "guideTime": "± 10 Menit Pemasangan · 2–3 Orang",
+      "guideSteps": [
+        {
+          "step": "01 · Bentangkan Tapak Utama",
+          "desc": "Pilih area lapang minimal 3x3 meter dan gelar lantai tenda beserta footprint pelindung."
+        },
+        {
+          "step": "02 · Silangkan 2 Frame Utama",
+          "desc": "Masukkan 2 frame utama diagonal melalui sleeve tengah untuk membentuk kubah dasar."
+        },
+        {
+          "step": "03 · Pasang 2 Frame Sayap",
+          "desc": "Tambahkan 2 frame penyangga sisi untuk memperluas ruang kepala dan teras vestibule."
+        },
+        {
+          "step": "04 · Kencangkan 8 Titik Guyline",
+          "desc": "Pasang flysheet penuh dan tancapkan pasak badai di ke-8 sudut untuk stabilitas puncak."
+        }
+      ],
+      "guideWarning": "Bagi beban bawaan tenda (inner, flysheet, dan frame) ke 2 anggota tim agar distribusi beban carrier merata."
+    },
+    {
+      "id": 9,
+      "serial": "GR-EQ//CRR-09",
+      "brand": "DEUTER",
+      "elevGrade": "AIRCONTACT · VARIQUICK",
+      "name": "Deuter Aircontact Core",
+      "category": "Carrier",
+      "rentPrice": 65000,
+      "buyPrice": 1380000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 4,
+      "totalStock": 8,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Kapasitas Liter",
+      "sizeOptions": [
+        {
+          "label": "50+10L",
+          "stock": 4
+        },
+        {
+          "label": "60+10L",
+          "stock": 3
+        },
+        {
+          "label": "70+10L",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "50+10L",
+      "size": "Opsi Size: 50+10L (4) · 60+10L (3) · 70+10L (2)",
+      "condition": "Baik · Busa Aircontact & Raincover Lengkap",
+      "img": "/images/products/backpack-carrier/3-backpack-carrier-3.jpg",
+      "gallery": [
+        "/images/products/backpack-carrier/3-backpack-carrier-3.jpg",
+        "/images/products/backpack-carrier/4-backpack-carrier-4.jpg",
+        "/images/products/backpack-carrier/5-backpack-carrier-5.jpg"
+      ],
+      "specs": "Material: 500D Textura Polyamide · Sistem Torso VariQuick Adjustable · Y-Frame Aluminum · Bukaan Depan J-Zip.",
+      "guideTitle": "Panduan Penyetelan VariQuick & Packing Deuter Aircontact",
+      "guideTime": "± 4 Menit Penyesuaian Torso",
+      "guideSteps": [
+        {
+          "step": "01 · Atur Tinggi VariQuick",
+          "desc": "Lepas velcro panel punggung dan sesuaikan ketinggian shoulder strap dengan panjang tulang punggung."
+        },
+        {
+          "step": "02 · Manfaatkan Bukaan J-Zip",
+          "desc": "Gunakan ritsleting depan berbentuk J untuk mengambil barang di tengah carrier tanpa membongkar isi atas."
+        },
+        {
+          "step": "03 · Kunci VariFlex Hipfin",
+          "desc": "Posisikan bantalan pinggul tepat di tulang iliaka lalu tarik tali pengencang ke arah depan."
+        },
+        {
+          "step": "04 · Tarik Load Lifter 45°",
+          "desc": "Kencangkan tali penarik di atas bahu hingga membentuk sudut 45 derajat agar carrier rapat ke punggung."
+        }
+      ],
+      "guideWarning": "Pastikan beban maksimum tidak melebihi 22 kg dan seluruh strap dikencangkan agar tidak tersangkut dahan."
+    },
+    {
+      "id": 10,
+      "serial": "GR-EQ//CRR-10",
+      "brand": "GREGORY",
+      "elevGrade": "FREEFLOAT · SUMMIT PACK",
+      "name": "Gregory Zulu Trekking Pack",
+      "category": "Carrier",
+      "rentPrice": 45000,
+      "buyPrice": 980000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 5,
+      "totalStock": 9,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Kapasitas Daypack / Semi-Carrier",
+      "sizeOptions": [
+        {
+          "label": "35L Summit",
+          "stock": 3
+        },
+        {
+          "label": "45L Multi-Day",
+          "stock": 5
+        },
+        {
+          "label": "55L Trek",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "45L Multi-Day",
+      "size": "Opsi Size: 35L (3) · 45L (5) · 55L (2)",
+      "condition": "Baik · Jaring Ventilasi Punggung Kencang",
+      "img": "/images/products/backpack-carrier/6-backpack-carrier-6.jpg",
+      "gallery": [
+        "/images/products/backpack-carrier/6-backpack-carrier-6.jpg",
+        "/images/products/backpack-carrier/7-backpack-carrier-7.jpg",
+        "/images/products/backpack-carrier/8-backpack-carrier-8.jpg"
+      ],
+      "specs": "FreeFloat Dynamic Suspension · 400D Ripstop Polyester · Kantong Hipbelt Lebar · Kompatibel Water Bladder 3L.",
+      "guideTitle": "Panduan Packing Ringkas & Summit Attack Gregory Zulu",
+      "guideTime": "± 3 Menit Persiapan Jalur",
+      "guideSteps": [
+        {
+          "step": "01 · Pasang Water Bladder",
+          "desc": "Gantung kantong air di slot internal dan keluarkan selang minum melalui lubang H2O di bahu kanan."
+        },
+        {
+          "step": "02 · Distribusi Beban Tengah",
+          "desc": "Tempatkan jaket cadangan dan logistik berat di dekat jaring punggung FreeFloat."
+        },
+        {
+          "step": "03 · Kaitkan Trekking Pole",
+          "desc": "Gunakan loop elastis di sisi depan kiri untuk mengikat trekking pole saat melewati jalur scrambling."
+        },
+        {
+          "step": "04 · Sesuaikan Sternum Strap",
+          "desc": "Geser klip dada setinggi 5 cm di bawah tulang selangka agar pernapasan tetap lega saat menanjak."
+        }
+      ],
+      "guideWarning": "Jangan menaruh benda tajam tanpa pelindung langsung menempel pada jaring mesh punggung."
+    },
+    {
+      "id": 11,
+      "serial": "GR-EQ//SLB-11",
+      "brand": "EIGER",
+      "elevGrade": "THERMAL HOOD · SLEEP SYSTEM",
+      "name": "Eiger Sleep Sack Mummy 600",
+      "category": "Sleeping Bag",
+      "rentPrice": 25000,
+      "buyPrice": 365000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 6,
+      "totalStock": 11,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Kantong Tidur",
+      "sizeOptions": [
+        {
+          "label": "Regular (205×75cm)",
+          "stock": 6
+        },
+        {
+          "label": "Large (220×80cm)",
+          "stock": 4
+        }
+      ],
+      "defaultSize": "Regular (205×75cm)",
+      "size": "Opsi Size: Regular (6) · Large (4)",
+      "condition": "Baik · Ritsleting 2-Arah & Bersih Wangi",
+      "img": "/images/products/sleeping-bag/3-sleeping-bag-3.jpg",
+      "gallery": [
+        "/images/products/sleeping-bag/3-sleeping-bag-3.jpg",
+        "/images/products/sleeping-bag/4-sleeping-bag-4.jpg"
+      ],
+      "specs": "Insulasi: Hollow Fiber Dacron 600g · Comfort: 5°C · Extreme: -2°C · Ritsleting Anti-Snag Dua Arah.",
+      "guideTitle": "Panduan Penggunaan & Pengemasan Eiger Sleep Sack 600",
+      "guideTime": "± 2 Menit Pengemasan Kompresi",
+      "guideSteps": [
+        {
+          "step": "01 · Kebaskan Sebelum Dipakai",
+          "desc": "Keluarkan dari kantong dan kebaskan 3–4 kali agar serat hollow fiber kembali mengembang rata."
+        },
+        {
+          "step": "02 · Tutup Draft Collar Leher",
+          "desc": "Rapatkan velcro di bagian kerah agar udara hangat tubuh tidak keluar saat tidur miring."
+        },
+        {
+          "step": "03 · Angin-anginkan Pagi Hari",
+          "desc": "Buka ritsleting penuh selama 10 menit di pagi hari untuk menghilangkan kelembapan sisa napas."
+        },
+        {
+          "step": "04 · Tarik 4 Strap Kompresi",
+          "desc": "Setelah masuk ke kantong, tarik 4 tali kompresi secara menyilang hingga ukurannya ringkas."
+        }
+      ],
+      "guideWarning": "Hindari tidur menggunakan pakaian basah terkena hujan di dalam sleeping bag karena menurunkan daya insulasi."
+    },
+    {
+      "id": 12,
+      "serial": "GR-EQ//SLB-12",
+      "brand": "SEA TO SUMMIT",
+      "elevGrade": "R-VALUE 4.2 · ULTRALIGHT PAD",
+      "name": "Sea to Summit Ultralight Mat & Pillow",
+      "category": "Sleeping Bag",
+      "rentPrice": 22000,
+      "buyPrice": 490000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 5,
+      "totalStock": 9,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Paket Matras & Bantal",
+      "sizeOptions": [
+        {
+          "label": "Regular Pad + Pillow",
+          "stock": 5
+        },
+        {
+          "label": "Large Pad + Pillow",
+          "stock": 3
+        }
+      ],
+      "defaultSize": "Regular Pad + Pillow",
+      "size": "Opsi Size: Regular Set (5) · Large Set (3)",
+      "condition": "Baik · Katup Multi-Function Anti Bocor",
+      "img": "/images/products/sleeping-bag/5-sleeping-bag-5.jpg",
+      "gallery": [
+        "/images/products/sleeping-bag/5-sleeping-bag-5.jpg",
+        "/images/products/sleeping-bag/2-sleeping-bag-2.jpg"
+      ],
+      "specs": "Air Sprung Cells 40D Ripstop Nylon · Termasuk Pompa Airstream Sack & Bantal Aeros Ultralight · Berat 480g.",
+      "guideTitle": "Panduan Mengembangkan Matras Udara Sea to Summit",
+      "guideTime": "± 2 Menit Pompa Kantong Udara",
+      "guideSteps": [
+        {
+          "step": "01 · Pastikan Lantai Tenda Bersih",
+          "desc": "Periksa tidak ada kerikil tajam atau duri di bawah lantai tenda sebelum menggelar matras udara."
+        },
+        {
+          "step": "02 · Gunakan Katup Satu Arah",
+          "desc": "Buka penutup katup bagian atas (mode inflate) dan hubungkan ujung kantong pompa Airstream."
+        },
+        {
+          "step": "03 · Pompa 3–4 Kali Tiupan Kantong",
+          "desc": "Tangkap udara ke dalam kantong pompa, gulung ujungnya, dan dorong udara masuk ke sel matras."
+        },
+        {
+          "step": "04 · Kempeskan Instan (Deflate)",
+          "desc": "Saat berkemas, tarik katup bagian dasar untuk membuang seluruh udara dalam 3 detik lalu gulung."
+        }
+      ],
+      "guideWarning": "Gunakan kantong pompa bawaan (jangan ditiup langsung dengan mulut) agar uap air napas tidak mengembun di dalam matras."
+    },
+    {
+      "id": 13,
+      "serial": "GR-EQ//JKT-13",
+      "brand": "THE NORTH FACE",
+      "elevGrade": "700-FILL DOWN · SUMMIT THERMAL",
+      "name": "The North Face Summit Down Parka",
+      "category": "Jaket",
+      "rentPrice": 55000,
+      "buyPrice": 1580000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 4,
+      "totalStock": 12,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Jaket Down",
+      "sizeOptions": [
+        {
+          "label": "S",
+          "stock": 2
+        },
+        {
+          "label": "M",
+          "stock": 3
+        },
+        {
+          "label": "L",
+          "stock": 4
+        },
+        {
+          "label": "XL",
+          "stock": 3
+        }
+      ],
+      "defaultSize": "L",
+      "size": "Opsi Size: S (2) · M (3) · L (4) · XL (3)",
+      "condition": "Baik · Loft Bulu Angsa Mengembang Penuh",
+      "img": "/images/products/jacket/2-jacket-2.jpg",
+      "gallery": [
+        "/images/products/jacket/2-jacket-2.jpg",
+        "/images/products/jacket/3-jacket-3.jpg",
+        "/images/products/jacket/4-jacket-4.jpg"
+      ],
+      "specs": "Insulasi: 700-Fill ProDown Water-Repellent · Shell: Pertex Quantum Ripstop Windproof · Kantong Internal Goggle.",
+      "guideTitle": "Panduan Pemakaian Jaket Bulu Angsa TNF Summit Parka",
+      "guideTime": "Insulasi Suhu Dingin Ekstrem (-5°C)",
+      "guideSteps": [
+        {
+          "step": "01 · Kenakan Saat Camp / Summit",
+          "desc": "Gunakan jaket down saat berhenti istirahat di camp atau saat summit attack dini hari yang membeku."
+        },
+        {
+          "step": "02 · Hindari Keringat Berlebih",
+          "desc": "Lepas jaket down ketika trekking siang hari yang terik agar bulu angsa tidak lembap oleh keringat."
+        },
+        {
+          "step": "03 · Lapisi Hardshell Saat Hujan",
+          "desc": "Jika turun hujan deras, lapisi bagian luar dengan jaket hardshell waterproof."
+        },
+        {
+          "step": "04 · Simpan di Kantong Drysack",
+          "desc": "Kemas ke dalam stuff-sack kedap air saat dimasukkan ke dalam carrier."
+        }
+      ],
+      "guideWarning": "Jangan menindih jaket down dengan beban berat dalam keadaan basah agar loft bulu angsa tetap awet."
+    },
+    {
+      "id": 14,
+      "serial": "GR-EQ//JKT-14",
+      "brand": "PATAGONIA",
+      "elevGrade": "H2NO SHELL · ALPINE ANORAK",
+      "name": "Patagonia Torrentshell 3L Jacket",
+      "category": "Jaket",
+      "rentPrice": 45000,
+      "buyPrice": 1220000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 5,
+      "totalStock": 14,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Jaket (Unisex)",
+      "sizeOptions": [
+        {
+          "label": "S",
+          "stock": 3
+        },
+        {
+          "label": "M",
+          "stock": 4
+        },
+        {
+          "label": "L",
+          "stock": 5
+        },
+        {
+          "label": "XL",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "M",
+      "size": "Opsi Size: S (3) · M (4) · L (5) · XL (2)",
+      "condition": "Baik · Lapisan DWR Anti-Air Aktif",
+      "img": "/images/products/jacket/5-jacket-5.jpg",
+      "gallery": [
+        "/images/products/jacket/5-jacket-5.jpg",
+        "/images/products/jacket/6-jacket-6.jpg",
+        "/images/products/jacket/7-jacket-7.jpg"
+      ],
+      "specs": "H2No Performance Standard 3-Layer Waterproof/Breathable · 100% Recycled Nylon Ripstop · Dual Pit-Zips.",
+      "guideTitle": "Panduan Pengaturan Ventilasi Patagonia Torrentshell 3L",
+      "guideTime": "Perlindungan Hujan & Angin Puncak",
+      "guideSteps": [
+        {
+          "step": "01 · Sesuaikan Visor Tudung",
+          "desc": "Atur kawat visor di tudung kepala dan tarik cord belakang agar pandangan tetap luas saat hujan."
+        },
+        {
+          "step": "02 · Buka Pit-Zip Saat Menanjak",
+          "desc": "Buka ritsleting ventilasi di bawah lengan untuk membuang uap panas tubuh tanpa kemasukan air."
+        },
+        {
+          "step": "03 · Kunci Hem Drawcord",
+          "desc": "Tarik tali karet di pinggang bawah jaket agar angin lembah tidak masuk dari bawah."
+        },
+        {
+          "step": "04 · Lipat ke Kantong Sendiri",
+          "desc": "Saat cuaca cerah, lipat jaket masuk ke dalam saku kiri yang dilengkapi loop carabiner."
+        }
+      ],
+      "guideWarning": "Jauhkan kain jaket dari percikan bara api unggun atau kompor lapangan."
+    },
+    {
+      "id": 15,
+      "serial": "GR-EQ//BOT-15",
+      "brand": "MERRELL",
+      "elevGrade": "VIBRAM TC5+ · MID WATERPROOF",
+      "name": "Merrell Moab 3 Mid GTX",
+      "category": "Sepatu",
+      "rentPrice": 50000,
+      "buyPrice": 1050000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 4,
+      "totalStock": 13,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Sepatu (EUR)",
+      "sizeOptions": [
+        {
+          "label": "39",
+          "stock": 2
+        },
+        {
+          "label": "40",
+          "stock": 3
+        },
+        {
+          "label": "41",
+          "stock": 3
+        },
+        {
+          "label": "42",
+          "stock": 4
+        },
+        {
+          "label": "43",
+          "stock": 3
+        },
+        {
+          "label": "44",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "42",
+      "size": "Opsi Size: 39 (2) · 40 (3) · 41 (3) · 42 (4) · 43 (3) · 44 (2)",
+      "condition": "Baik · Sol Vibram & Insole Nyaman",
+      "img": "/images/products/hiking-shoes/2-hiking-shoes-2.jpg",
+      "gallery": [
+        "/images/products/hiking-shoes/2-hiking-shoes-2.jpg",
+        "/images/products/hiking-shoes/3-hiking-shoes-3.jpg",
+        "/images/products/hiking-shoes/4-hiking-shoes-4.jpg"
+      ],
+      "specs": "Pig Suede Leather & Breathable Mesh · GORE-TEX Waterproof Membrane · Vibram TC5+ Outsole 5mm Lug.",
+      "guideTitle": "Panduan Kenyamanan Trekking Merrell Moab 3 Mid GTX",
+      "guideTime": "All-Day Trekking Support",
+      "guideSteps": [
+        {
+          "step": "01 · Pilih Ukuran +0.5/1 Nomor",
+          "desc": "Gunakan ukuran setengah atau satu nomor di atas sepatu harian untuk ruang gerak jari saat turun."
+        },
+        {
+          "step": "02 · Masukkan Lidah Bellows",
+          "desc": "Pastikan lipatan lidah sepatu (bellows tongue) rapi agar kerikil dan pasir vulkanik tidak masuk."
+        },
+        {
+          "step": "03 · Kaitkan Hook Ankle",
+          "desc": "Silangkan tali sepatu pada dua hook besi teratas untuk menopang engkel di jalur berbatu."
+        },
+        {
+          "step": "04 · Lepas Insole Saat Menganginkan",
+          "desc": "Keluarkan insole Kinetic Fit saat malam di tenda agar bagian dalam sepatu tetap segar."
+        }
+      ],
+      "guideWarning": "Cuci lumpur hanya menggunakan air bersih dan sikat halus sebelum dikembalikan ke basecamp."
+    },
+    {
+      "id": 16,
+      "serial": "GR-EQ//TRS-16",
+      "brand": "SALOMON",
+      "elevGrade": "QUICKLACE · MUD CONTAGRIP",
+      "name": "Salomon Speedcross 6 Trail Run",
+      "category": "Sepatu",
+      "rentPrice": 45000,
+      "buyPrice": 990000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 4,
+      "totalStock": 10,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Trail Run (EUR)",
+      "sizeOptions": [
+        {
+          "label": "39",
+          "stock": 2
+        },
+        {
+          "label": "40",
+          "stock": 3
+        },
+        {
+          "label": "41",
+          "stock": 4
+        },
+        {
+          "label": "42",
+          "stock": 4
+        },
+        {
+          "label": "43",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "41",
+      "size": "Opsi Size: 39 (2) · 40 (3) · 41 (4) · 42 (4) · 43 (2)",
+      "condition": "Baik · Sistem Quicklace & Lug Tajam",
+      "img": "/images/products/trail-run-shoes/1-trail-run-shoes-1.jpg",
+      "gallery": [
+        "/images/products/trail-run-shoes/1-trail-run-shoes-1.jpg",
+        "/images/products/trail-run-shoes/2-trail-run-shoes-2.jpg",
+        "/images/products/trail-run-shoes/3-trail-run-shoes-3.jpg"
+      ],
+      "specs": "Mud Contagrip Deep Chevron Lugs · EnergyCell+ Midsole · SensiFit Construction · Quicklace One-Pull.",
+      "guideTitle": "Panduan Penguncian Quicklace Salomon Speedcross 6",
+      "guideTime": "Fast-Hike & Trail Running",
+      "guideSteps": [
+        {
+          "step": "01 · Tarik Tuas Quicklace",
+          "desc": "Pegang pengunci tengah dan tarik tali kevlar Quicklace hingga sepatu memeluk punggung kaki secara merata."
+        },
+        {
+          "step": "02 · Simpan Sisa Tali di Lace Pocket",
+          "desc": "Selipkan pengunci dan sisa loop tali ke dalam kantong kecil di lidah sepatu agar tidak tersangkut akar."
+        },
+        {
+          "step": "03 · Pijakan Lug Chevron",
+          "desc": "Manfaatkan tapak chevron agresif saat menapak tanah basah, rumput savana, dan jalur kerikil."
+        },
+        {
+          "step": "04 · Longgarkan dengan Tekan Tombol",
+          "desc": "Tekan kedua sisi klip pengunci saat akan melepas sepatu tanpa perlu membuka ikatan manual."
+        }
+      ],
+      "guideWarning": "Jangan menggunting atau menyimpulkan tali Quicklace kevlar; gunakan kantong lidah sepatu."
+    },
+    {
+      "id": 17,
+      "serial": "GR-EQ//TRS-17",
+      "brand": "HOKA",
+      "elevGrade": "VIBRAM MEGAGRIP · MAX CUSHION",
+      "name": "Hoka Speedgoat 5 Trail Shoes",
+      "category": "Sepatu",
+      "rentPrice": 48000,
+      "buyPrice": 1080000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 3,
+      "totalStock": 9,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Sepatu (EUR)",
+      "sizeOptions": [
+        {
+          "label": "40",
+          "stock": 2
+        },
+        {
+          "label": "41",
+          "stock": 3
+        },
+        {
+          "label": "42",
+          "stock": 3
+        },
+        {
+          "label": "43",
+          "stock": 2
+        },
+        {
+          "label": "44",
+          "stock": 1
+        }
+      ],
+      "defaultSize": "42",
+      "size": "Opsi Size: 40 (2) · 41 (3) · 42 (3) · 43 (2) · 44 (1)",
+      "condition": "Baik · Bantalan CMEVA Empuk & Megagrip Utuh",
+      "img": "/images/products/trail-run-shoes/4-trail-run-shoes-4.jpg",
+      "gallery": [
+        "/images/products/trail-run-shoes/4-trail-run-shoes-4.jpg",
+        "/images/products/trail-run-shoes/5-trail-run-shoes-5.jpg",
+        "/images/products/trail-run-shoes/6-trail-run-shoes-6.jpg"
+      ],
+      "specs": "Vibram Megagrip with Traction Lug 5mm · Double-Layer Jacquard Engineered Mesh · Late-Stage Meta-Rocker.",
+      "guideTitle": "Panduan Penggunaan Hoka Speedgoat 5 untuk Long-Trail",
+      "guideTime": "Redaman Lutut Maksimal",
+      "guideSteps": [
+        {
+          "step": "01 · Posisikan Tumit ke Belakang",
+          "desc": "Ketukkan tumit ke tanah sebelum mengikat tali agar tumit terkunci di heel-cup."
+        },
+        {
+          "step": "02 · Gunakan Lubang Lace Terakhir",
+          "desc": "Masukkan tali ke lubang ekstra di kerah sepatu untuk mencegah selip saat turunan curam."
+        },
+        {
+          "step": "03 · Nikmati Roll Meta-Rocker",
+          "desc": "Biarkan geometri sol melengkung membantu transisi langkah dari tumit ke ujung kaki secara efisien."
+        },
+        {
+          "step": "04 · Bersihkan Sela Traction Lug",
+          "desc": "Ketukkan kedua sol sepatu setelah melewati tanah liat agar daya cengkeram Vibram Megagrip tetap optimal."
+        }
+      ],
+      "guideWarning": "Hindari merendam sepatu dengan deterjen keras agar daya rekat midsole CMEVA tetap prima."
+    },
+    {
+      "id": 18,
+      "serial": "GR-EQ//STV-18",
+      "brand": "JETBOIL",
+      "elevGrade": "FLUXRING · 100-SEC BOIL",
+      "name": "Jetboil Flash Cooking System",
+      "category": "Masak & Lampu",
+      "rentPrice": 35000,
+      "buyPrice": 780000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 4,
+      "totalStock": 7,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Kapasitas Cup FluxRing",
+      "sizeOptions": [
+        {
+          "label": "1.0L FluxRing Set",
+          "stock": 4
+        },
+        {
+          "label": "1.8L Sumo Group Set",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "1.0L FluxRing Set",
+      "size": "Opsi Size: 1.0L Set (4) · 1.8L Group Set (2)",
+      "condition": "Baik · Indikator Panas Thermochromatic Aktif",
+      "img": "/images/products/stove-portable/2-stove-portable-2.jpg",
+      "gallery": [
+        "/images/products/stove-portable/2-stove-portable-2.jpg",
+        "/images/products/stove-portable/3-stove-portable-3.jpg",
+        "/images/products/stove-portable/4-stove-portable-4.jpg"
+      ],
+      "specs": "Mendidihkan 0.5L Air dalam 100 Detik · FluxRing Heat Exchanger · Lapisan Neoprene dengan Indikator Suhu.",
+      "guideTitle": "Panduan Memasak Cepat Jetboil Flash Cooking System",
+      "guideTime": "± 100 Detik Air Mendidih",
+      "guideSteps": [
+        {
+          "step": "01 · Keluarkan Burner dari Cup",
+          "desc": "Buka tutup atas cup Jetboil dan keluarkan unit burner, kaki stabilizer, serta penyangga panci."
+        },
+        {
+          "step": "02 · Pasang Stabilizer & Gas",
+          "desc": "Kaitkan kaki segitiga stabilizer di bawah tabung gas canister lalu putar burner ke katup tabung."
+        },
+        {
+          "step": "03 · Kunci Cup & Nyalakan Api",
+          "desc": "Isi air maksimal batas garis dalam cup, nyalakan pemantik piezo, lalu putar cup 90° ke atas burner."
+        },
+        {
+          "step": "04 · Pantau Indikator Oranye",
+          "desc": "Logo api di sarung neoprene akan berubah warna menjadi oranye terang saat air di dalam sudah mendidih."
+        }
+      ],
+      "guideWarning": "Jangan pernah menyalakan burner Jetboil dengan cup dalam keadaan kosong tanpa air."
+    },
+    {
+      "id": 19,
+      "serial": "GR-EQ//HDL-19",
+      "brand": "BLACK DIAMOND",
+      "elevGrade": "450 LUMENS · IP67 WATERPROOF",
+      "name": "Black Diamond Spot 400 Headlamp",
+      "category": "Masak & Lampu",
+      "rentPrice": 18000,
+      "buyPrice": 380000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 8,
+      "totalStock": 14,
+      "rentedStock": 3,
+      "hasSize": true,
+      "sizeLabel": "Paket Baterai",
+      "sizeOptions": [
+        {
+          "label": "Unit + Rechargeable BD1500",
+          "stock": 8
+        },
+        {
+          "label": "Unit + Extra Pack AAA",
+          "stock": 5
+        }
+      ],
+      "defaultSize": "Unit + Rechargeable BD1500",
+      "size": "Opsi: Rechargeable (8) · Extra AAA (5)",
+      "condition": "Baik · Baterai Penuh 100% & Strap Elastis Bersih",
+      "img": "/images/products/headlamp/1-headlamp-1.jpg",
+      "gallery": [
+        "/images/products/headlamp/1-headlamp-1.jpg",
+        "/images/products/headlamp/2-headlamp-2.jpg",
+        "/images/products/headlamp/3-headlamp-3.jpg"
+      ],
+      "specs": "Output Maks: 400–450 Lumens · Jarak Sorot: 100m · Mode Red Night-Vision · PowerTap Touch · IP67 Waterproof.",
+      "guideTitle": "Panduan Mode Cahaya & Lock Black Diamond Spot 400",
+      "guideTime": "Summit Attack Night-Vision",
+      "guideSteps": [
+        {
+          "step": "01 · Aktifkan Digital Lock",
+          "desc": "Tekan kedua tombol atas bersamaan selama 3 detik saat disimpan di carrier agar tidak menyala sendiri."
+        },
+        {
+          "step": "02 · Atur Dimming Redup/Terang",
+          "desc": "Tahan tombol utama untuk menurunkan atau menaikkan intensitas lumen sesuai jarak pandang kabut."
+        },
+        {
+          "step": "03 · Sentuh Sisi Kanan (PowerTap)",
+          "desc": "Ketuk bodi samping kanan headlamp satu kali untuk beralih instan ke sorotan maksimal 400 lumen."
+        },
+        {
+          "step": "04 · Gunakan Mode Lampu Merah",
+          "desc": "Aktifkan lampu merah saat berada di dalam tenda atau camp agar tidak menyilaukan mata rekan tim."
+        }
+      ],
+      "guideWarning": "Gunakan cahaya kuning/redup atau posisi lampu menunduk saat menembus kabut tebal agar cahaya tidak memantul balik."
+    },
+    {
+      "id": 20,
+      "serial": "GR-EQ//FLS-20",
+      "brand": "FENIX",
+      "elevGrade": "1600 LUMENS · USB-C TACTICAL",
+      "name": "Fenix PD36R Pro Tactical Flashlight",
+      "category": "Masak & Lampu",
+      "rentPrice": 20000,
+      "buyPrice": 460000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 6,
+      "totalStock": 10,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Paket Senter & Diffuser",
+      "sizeOptions": [
+        {
+          "label": "Senter + Baterai 5000mAh",
+          "stock": 6
+        },
+        {
+          "label": "Senter + Lampion Diffuser",
+          "stock": 4
+        }
+      ],
+      "defaultSize": "Senter + Baterai 5000mAh",
+      "size": "Opsi: Standard (6) · + Diffuser Lampion (4)",
+      "condition": "Baik · Bodi A6061-T6 Aluminum & Baterai Penuh",
+      "img": "/images/products/flashlight/1-flashlight-1.jpg",
+      "gallery": [
+        "/images/products/flashlight/1-flashlight-1.jpg",
+        "/images/products/flashlight/2-flashlight-2.jpg",
+        "/images/products/flashlight/3-flashlight-3.jpg"
+      ],
+      "specs": "Output: 1600 Lumens · Jarak Sorot: 283 Meter · Baterai 21700 Li-ion 5000mAh (Tahan s.d. 42 Jam Eco) · IP68.",
+      "guideTitle": "Panduan Penggunaan Senter Fenix PD36R & Diffuser Camp",
+      "guideTime": "Penerangan Jalur & Lampion Tenda",
+      "guideSteps": [
+        {
+          "step": "01 · Tombol Ekor Taktis",
+          "desc": "Tekan penuh sakelar belakang (tail switch) untuk menyalakan senter pada mode memori terakhir."
+        },
+        {
+          "step": "02 · Pilih 5 Level Kecerahan",
+          "desc": "Klik sakelar kecil pendamping untuk berpindah dari mode Eco (30 lm), Low, Med, High, hingga Turbo."
+        },
+        {
+          "step": "03 · Pasang Cone Diffuser Putih",
+          "desc": "Tancapkan tudung diffuser putih di kepala senter untuk mengubah sorotan menjadi lampion gantung tenda."
+        },
+        {
+          "step": "04 · Cek Indikator Baterai LED",
+          "desc": "Perhatikan lampu indikator di leher senter (Hijau = 85–100%, Merah berkedip = perlu isi ulang USB-C)."
+        }
+      ],
+      "guideWarning": "Jangan menyorotkan mode Turbo 1600 Lumens langsung ke arah mata pendaki lain dari jarak dekat."
+    },
+    {
+      "id": 21,
+      "serial": "GR-EQ//TRK-21",
+      "brand": "BLACK DIAMOND",
+      "elevGrade": "CARBON Z-POLE · FLICKLOCK PRO",
+      "name": "Black Diamond Trail Pro Trekking Pole",
+      "category": "Trekking & Aksesori",
+      "rentPrice": 20000,
+      "buyPrice": 410000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 7,
+      "totalStock": 14,
+      "rentedStock": 3,
+      "hasSize": true,
+      "sizeLabel": "Pilihan Paket Pole",
+      "sizeOptions": [
+        {
+          "label": "1 Batang (Single Pole)",
+          "stock": 6
+        },
+        {
+          "label": "Sepasang (2 Batang / Pair)",
+          "stock": 7
+        }
+      ],
+      "defaultSize": "Sepasang (2 Batang / Pair)",
+      "size": "Opsi: 1 Batang (6) · Sepasang / 2 Batang (7)",
+      "condition": "Baik · Pengunci FlickLock Pro & Mud Basket Utuh",
+      "img": "/images/products/tracking-pole/1-tracking-pole-1.jpg",
+      "gallery": [
+        "/images/products/tracking-pole/1-tracking-pole-1.jpg",
+        "/images/products/tracking-pole/2-tracking-pole-2.jpg",
+        "/images/products/tracking-pole/3-tracking-pole-3.jpg"
+      ],
+      "specs": "7075 Aluminum & Carbon Lower Shaft · FlickLock Pro Metal Lever · Cork Ergonomic Grip · Panjang 65–140 cm.",
+      "guideTitle": "Panduan Mengatur Panjang Trekking Pole Black Diamond",
+      "guideTime": "Mengurangi Beban Lutut 25%",
+      "guideSteps": [
+        {
+          "step": "01 · Masukkan Tangan dari Bawah Strap",
+          "desc": "Masukkan telapak tangan dari arah bawah tali wrist-strap lalu genggam grip gabus agar beban ditopang pergelangan."
+        },
+        {
+          "step": "02 · Sudut Siku 90° di Jalur Datar",
+          "desc": "Buka tuas FlickLock Pro, tarik batang bawah hingga siku membentuk sudut 90 derajat, lalu kunci tuas."
+        },
+        {
+          "step": "03 · Pendekkan 5–10 cm Saat Menanjak",
+          "desc": "Kurangi panjang pole sekitar 5–10 cm pada tanjakan curam untuk daya dorong maksimal."
+        },
+        {
+          "step": "04 · Panjangkan 5–10 cm Saat Turun",
+          "desc": "Tambah panjang pole 5–10 cm ketika turun gunung agar pole menumpu tanah lebih dulu dan menahan beban lutut."
+        }
+      ],
+      "guideWarning": "Jangan memanjangkan batang melewati garis batas \"STOP\" agar batang tidak melengkung atau patah."
+    },
+    {
+      "id": 22,
+      "serial": "GR-EQ//GLV-22",
+      "brand": "THE NORTH FACE",
+      "elevGrade": "WINDSTOPPER · E-TIP TOUCH",
+      "name": "The North Face Montana Gore-Tex Gloves",
+      "category": "Trekking & Aksesori",
+      "rentPrice": 15000,
+      "buyPrice": 285000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 6,
+      "totalStock": 12,
+      "rentedStock": 2,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Sarung Tangan",
+      "sizeOptions": [
+        {
+          "label": "M",
+          "stock": 4
+        },
+        {
+          "label": "L",
+          "stock": 6
+        },
+        {
+          "label": "XL",
+          "stock": 3
+        }
+      ],
+      "defaultSize": "L",
+      "size": "Opsi Size: M (4) · L (6) · XL (3)",
+      "condition": "Baik · Bagian Dalam Fleece Hangat & Steril",
+      "img": "/images/products/gloves/1-gloves-1.jpg",
+      "gallery": [
+        "/images/products/gloves/1-gloves-1.jpg",
+        "/images/products/gloves/2-gloves-2.jpg",
+        "/images/products/gloves/3-gloves-3.jpg"
+      ],
+      "specs": "DryVent & Windstopper Insert · Heatseeker Eco Thermal Insulation · Etip Touchscreen Compatible Thumb & Index.",
+      "guideTitle": "Panduan Pemakaian Sarung Tangan Puncak TNF Montana",
+      "guideTime": "Perlindungan Frostnip & Angin Puncak",
+      "guideSteps": [
+        {
+          "step": "01 · Pakai Sebelum Tangan Membeku",
+          "desc": "Kenakan sarung tangan sebelum memulai perjalanan summit dini hari agar panas alami jari tetap terjaga."
+        },
+        {
+          "step": "02 · Kencangkan Gauntlet Pergelangan",
+          "desc": "Tarik tali pengunci di ujung pergelangan sarung tangan di atas manset jaket untuk menutup celah angin."
+        },
+        {
+          "step": "03 · Gunakan Jari E-Tip untuk Layar",
+          "desc": "Ujung ibu jari dan telunjuk dilengkapi konduktor E-Tip sehingga tetap bisa mengoperasikan kamera/HP."
+        },
+        {
+          "step": "04 · Kaitkan Klip Pasangan",
+          "desc": "Kaitkan buckle kecil penggabung kiri-kanan saat sarung tangan dilepas agar tidak tercecer satu sisi."
+        }
+      ],
+      "guideWarning": "Jangan memegang panci panas atau bara kompor langsung menggunakan telapak sarung tangan sintetis."
+    },
+    {
+      "id": 23,
+      "serial": "GR-EQ//HAT-23",
+      "brand": "EIGER",
+      "elevGrade": "UPF 50+ · TROPICAL VENT",
+      "name": "Eiger Rimba Tropic Field Hat",
+      "category": "Trekking & Aksesori",
+      "rentPrice": 12000,
+      "buyPrice": 175000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 8,
+      "totalStock": 12,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Ukuran Lingkar Kepala",
+      "sizeOptions": [
+        {
+          "label": "M/L (56–58cm)",
+          "stock": 8
+        },
+        {
+          "label": "XL (59–61cm)",
+          "stock": 4
+        }
+      ],
+      "defaultSize": "M/L (56–58cm)",
+      "size": "Opsi Size: M/L (8) · XL (4)",
+      "condition": "Baik · Sudah Dicuci Steril & Chin-Strap Lengkap",
+      "img": "/images/products/hat/1-hat-1.jpg",
+      "gallery": [
+        "/images/products/hat/1-hat-1.jpg",
+        "/images/products/hat/2-hat-2.jpg",
+        "/images/products/hat/3-hat-3.jpg"
+      ],
+      "specs": "Ripstop Quick-Dry Nylon · UPF 50+ Sun Protection · Mesh Side Vents · Adjustable Chin Strap Anti-Terbang.",
+      "guideTitle": "Panduan Pemakaian Topi Rimba Eiger di Jalur Savana",
+      "guideTime": "Perlindungan UV & Angin Punggungan",
+      "guideSteps": [
+        {
+          "step": "01 · Atur Stopper Belakang",
+          "desc": "Sesuaikan karet pengencang di bagian belakang kepala agar topi duduk nyaman di atas alis."
+        },
+        {
+          "step": "02 · Kunci Chin-Strap di Punggungan",
+          "desc": "Naikkan stopper tali dagu saat melintasi punggungan terbuka agar topi tidak terbang tertiup angin."
+        },
+        {
+          "step": "03 · Lipat Brim Samping (Snap Button)",
+          "desc": "Kancingkan kedua sisi daun topi ke atas saat melewati hutan rapat untuk memperluas pandangan samping."
+        },
+        {
+          "step": "04 · Cuci & Keringkan Cepat",
+          "desc": "Bahan ripstop quick-dry akan kering dalam 15 menit saat dianginkan di luar tenda."
+        }
+      ],
+      "guideWarning": "Selalu kaitkan tali dagu saat berada di area puncak kawah atau tebing berangin kencang."
+    },
+    {
+      "id": 24,
+      "serial": "GR-EQ//TRP-24",
+      "brand": "ULANZI",
+      "elevGrade": "CARBON TRAVEL · 360 BALLHEAD",
+      "name": "Ulanzi Zero Y Carbon Travel Tripod",
+      "category": "Trekking & Aksesori",
+      "rentPrice": 30000,
+      "buyPrice": 650000,
+      "type": "SEWA & BELI",
+      "status": "Tersedia",
+      "stock": 4,
+      "totalStock": 6,
+      "rentedStock": 1,
+      "hasSize": true,
+      "sizeLabel": "Paket Mount Kamera / HP",
+      "sizeOptions": [
+        {
+          "label": "Tripod + Arca Plate + Clamp HP",
+          "stock": 4
+        },
+        {
+          "label": "Tripod + Ballhead Pro",
+          "stock": 2
+        }
+      ],
+      "defaultSize": "Tripod + Arca Plate + Clamp HP",
+      "size": "Opsi: Full Set + Holder HP (4) · Camera Pro (2)",
+      "condition": "Baik · Kaki Carbon Ringan & Kunci Flip Rapat",
+      "img": "/images/products/tripod/1-tripod-1.jpg",
+      "gallery": [
+        "/images/products/tripod/1-tripod-1.jpg",
+        "/images/products/tripod/2-tripod-2.jpg",
+        "/images/products/tripod/3-tripod-3.jpg"
+      ],
+      "specs": "Full Carbon Fiber Legs · Bobot Hanya 1.1 kg · Tinggi Maks 156 cm · Beban Maks 18 kg · Termasuk Holder Smartphone.",
+      "guideTitle": "Panduan Dokumentasi Sunrise & Astrophotography Tripod",
+      "guideTime": "Stabilitas Angin Puncak",
+      "guideSteps": [
+        {
+          "step": "01 · Buka Kunci Flip dari Atas",
+          "desc": "Panjangkan segmen kaki karbon yang paling tebal terlebih dahulu untuk stabilitas maksimal."
+        },
+        {
+          "step": "02 · Gantungkan Beban di Center Hook",
+          "desc": "Kaitkan tas daypack atau kantong air di pengait bawah tiang tengah agar tripod tahan guncangan angin puncak."
+        },
+        {
+          "step": "03 · Kunci Quick-Release Arca",
+          "desc": "Pasang plate kamera atau holder HP pada ballhead 360° dan pastikan tuas pengunci terkunci rapat."
+        },
+        {
+          "step": "04 · Bersihkan Pasir Sebelum Melipat",
+          "desc": "Seka debu vulkanik pada kaki karbon sebelum menutup segmen agar mekanisme flip-lock tetap halus."
+        }
+      ],
+      "guideWarning": "Jangan meninggalkan kamera di atas tripod tanpa pemberat di bawah center-hook saat angin puncak bertiup kencang."
+    }
+  ],
+  "customers": [
+    {
+      "id": 1,
+      "name": "Heikmatiar Rabbaniy",
+      "email": "541251139@student.smktelkom-pwt.sch.id",
+      "hp": "0812-3456-7890",
+      "address": "Jl. DI Panjaitan No. 128, Purwokerto Selatan",
+      "ktpStatus": "KTP & Kartu Pelajar Terverifikasi"
+    },
+    {
+      "id": 2,
+      "name": "Queenza",
+      "email": "queenza@student.smktelkom-pwt.sch.id",
+      "hp": "0813-9876-5432",
+      "address": "Jl. Jenderal Sudirman No. 45, Sokaraja",
+      "ktpStatus": "KTP Terverifikasi"
+    },
+    {
+      "id": 3,
+      "name": "Bima Sakti",
+      "email": "bima.sakti@gmail.com",
+      "hp": "0857-1122-3344",
+      "address": "Jl. HR Bunyamin No. 19, Purwokerto Utara",
+      "ktpStatus": "KTP Terverifikasi"
+    },
+    {
+      "id": 4,
+      "name": "Raka Pratama",
+      "email": "raka.trek@gmail.com",
+      "hp": "0821-7788-9900",
+      "address": "Jl. Kampus Unsoed, Grendeng",
+      "ktpStatus": "SIM A Terverifikasi"
+    }
+  ],
+  "orders": [
+    {
+      "id": 1,
+      "no": "#GR-2026-0041",
+      "customerId": 1,
+      "cust": "Heikmatiar Rabbaniy",
+      "dates": "26 Nov – 28 Nov 2026",
+      "days": 2,
+      "items": "2x Eiger Stormhaven (Size 4P), 4x Arc'teryx Beta AR (Size L), 2x Salomon Quest 4 (Size 42)",
+      "productId": 1,
+      "sizeLabel": "4P",
+      "qty": 2,
+      "dailyRate": 80000,
+      "total": 1000000,
+      "dp50": 500000,
+      "paidAmount": 500000,
+      "payStatus": "Jaminan 50% Masuk",
+      "status": "Diajukan",
+      "lateDays": 0,
+      "condFee": 0
+    },
+    {
+      "id": 2,
+      "no": "#GR-2026-0040",
+      "customerId": 3,
+      "cust": "Bima Sakti",
+      "dates": "27 Nov – 28 Nov 2026",
+      "days": 1,
+      "items": "1x Eiger Stormhaven (Size 4P)",
+      "productId": 1,
+      "sizeLabel": "4P",
+      "qty": 1,
+      "dailyRate": 80000,
+      "total": 80000,
+      "dp50": 40000,
+      "paidAmount": 40000,
+      "payStatus": "Lunas Jaminan 50%",
+      "status": "Dikonfirmasi",
+      "lateDays": 0,
+      "condFee": 0
+    },
+    {
+      "id": 3,
+      "no": "#GR-2026-0039",
+      "customerId": 2,
+      "cust": "Queenza",
+      "dates": "24 Nov – 28 Nov 2026",
+      "days": 2,
+      "items": "1x Osprey Atmos AG (Size 65L), 1x Naturehike Polar (Size Regular)",
+      "productId": 2,
+      "sizeLabel": "65L (M/L)",
+      "qty": 1,
+      "dailyRate": 60000,
+      "total": 180000,
+      "dp50": 90000,
+      "paidAmount": 90000,
+      "payStatus": "Lunas Jaminan 50%",
+      "status": "Disewa",
+      "lateDays": 0,
+      "condFee": 0
+    },
+    {
+      "id": 4,
+      "no": "#GR-2026-0037",
+      "customerId": 4,
+      "cust": "Raka Pratama",
+      "dates": "25 Nov – 27 Nov 2026",
+      "days": 2,
+      "items": "1x Salomon Quest 4 GTX (Size 42)",
+      "productId": 4,
+      "sizeLabel": "42",
+      "qty": 1,
+      "dailyRate": 55000,
+      "total": 110000,
+      "dp50": 55000,
+      "paidAmount": 55000,
+      "payStatus": "Lunas Jaminan 50%",
+      "status": "Disewa",
+      "lateDays": 1,
+      "condFee": 0
+    },
+    {
+      "id": 5,
+      "no": "#GR-2026-0035",
+      "customerId": 1,
+      "cust": "Heikmatiar Rabbaniy",
+      "dates": "18 Nov – 20 Nov 2026",
+      "days": 2,
+      "items": "1x Kovea Spider Pro (All-Size)",
+      "productId": 6,
+      "sizeLabel": "All-Size (Set Cookset)",
+      "qty": 1,
+      "dailyRate": 25000,
+      "total": 50000,
+      "dp50": 25000,
+      "paidAmount": 50000,
+      "payStatus": "Lunas 100%",
+      "status": "Selesai",
+      "lateDays": 0,
+      "condFee": 0
+    }
+  ],
+  "payments": [
+    {
+      "id": 1,
+      "orderNo": "#GR-2026-0041",
+      "cust": "Heikmatiar Rabbaniy",
+      "totalRent": 1000000,
+      "type": "Jaminan Awal (50%)",
+      "amount": 500000,
+      "method": "Transfer BCA",
+      "status": "Lunas"
+    },
+    {
+      "id": 2,
+      "orderNo": "#GR-2026-0040",
+      "cust": "Bima Sakti",
+      "totalRent": 80000,
+      "type": "Jaminan Awal (50%)",
+      "amount": 40000,
+      "method": "QRIS",
+      "status": "Lunas"
+    },
+    {
+      "id": 3,
+      "orderNo": "#GR-2026-0039",
+      "cust": "Queenza",
+      "totalRent": 180000,
+      "type": "Jaminan Awal (50%)",
+      "amount": 90000,
+      "method": "Tunai di Basecamp",
+      "status": "Lunas"
+    },
+    {
+      "id": 4,
+      "orderNo": "#GR-2026-0035",
+      "cust": "Heikmatiar Rabbaniy",
+      "totalRent": 50000,
+      "type": "Pelunasan Sisa (50%)",
+      "amount": 25000,
+      "method": "Tunai di Basecamp",
+      "status": "Lunas"
+    }
+  ],
+  "stockLogs": [
+    {
+      "tag": "+1 STOK KEMBALI",
+      "color": "text-emerald-300",
+      "time": "28 Nov 14:20",
+      "text": "Eiger Stormhaven (Size 4P) dikembalikan kondisi BAIK oleh Queenza."
+    },
+    {
+      "tag": "-4 DISEWA",
+      "color": "text-amber-300",
+      "time": "28 Nov 09:15",
+      "text": "Arc'teryx Beta AR (Size L) diserahkan ke Heikmatiar (#GR-2026-0041)."
+    },
+    {
+      "tag": "SERVIS PASAK",
+      "color": "text-red-300",
+      "time": "27 Nov 18:05",
+      "text": "1 unit Eiger Stormhaven (Size 2P) ditandai Perlu Servis oleh Salman (Gudang)."
+    }
+  ],
+  "rekomRules": [
+    {
+      "id": 1,
+      "title": "GUNUNG PRAU (2.590 MDPL) · 2H1M · 4 ORANG",
+      "gear": "1x Eiger Stormhaven (Size 4P), 4x Osprey Atmos AG (65L), 4x Naturehike Polar Down"
+    },
+    {
+      "id": 2,
+      "title": "GUNUNG SLAMET (3.428 MDPL) · 3H2M · 4 ORANG",
+      "gear": "1x Eiger Stormhaven (Size 4P), 4x Arc'teryx Beta AR (Size L), 4x Salomon Quest 4 GTX, 1x Kovea Spider Pro"
+    }
+  ],
+  "users": [
+    {
+      "id": 1,
+      "name": "Kiandra Gagah",
+      "email": "kiandra@gearora.id",
+      "role": "admin",
+      "active": true
+    },
+    {
+      "id": 2,
+      "name": "Salman",
+      "email": "salman.gudang@gearora.id",
+      "role": "petugas_gudang",
+      "active": true
+    },
+    {
+      "id": 3,
+      "name": "Queenza",
+      "email": "queenza.owner@gearora.id",
+      "role": "pemilik_usaha",
+      "active": true
+    },
+    {
+      "id": 4,
+      "name": "Heikmatiar Rabbaniy",
+      "email": "541251139@student.smktelkom-pwt.sch.id",
+      "role": "pelanggan",
+      "active": true
+    }
+  ],
+  "sales": [
+    {
+      "no": "#SL-2026-0019",
+      "date": "25 Nov 2026",
+      "buyer": "Salman",
+      "item": "1x Eiger Stormhaven (Size 4P)",
+      "brand": "EIGER",
+      "qty": 1,
+      "total": 1250000,
+      "method": "Transfer BCA",
+      "status": "Lunas"
+    },
+    {
+      "no": "#SL-2026-0018",
+      "date": "20 Nov 2026",
+      "buyer": "Bima Sakti",
+      "item": "1x Salomon Quest 4 GTX (Size 42)",
+      "brand": "SALOMON",
+      "qty": 1,
+      "total": 1120000,
+      "method": "QRIS Instant",
+      "status": "Lunas"
+    },
+    {
+      "no": "#SL-2026-0017",
+      "date": "15 Nov 2026",
+      "buyer": "Heikmatiar Rabbaniy",
+      "item": "2x Arc'teryx Beta AR (Size L)",
+      "brand": "ARC'TERYX",
+      "qty": 2,
+      "total": 2900000,
+      "method": "Transfer BCA",
+      "status": "Lunas"
+    },
+    {
+      "no": "#SL-2026-0016",
+      "date": "09 Nov 2026",
+      "buyer": "Raka Pratama",
+      "item": "1x Osprey Atmos AG (Size 65L) + 1x Naturehike Polar",
+      "brand": "OSPREY",
+      "qty": 2,
+      "total": 1580000,
+      "method": "QRIS Instant",
+      "status": "Lunas"
+    }
+  ]
+}

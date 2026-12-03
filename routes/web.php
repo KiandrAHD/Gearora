@@ -43,6 +43,7 @@ use App\Http\Controllers\PublicSite\ProductController;
 use App\Http\Controllers\PublicSite\RetailCartController;
 use App\Http\Controllers\PublicSite\TripPackageController;
 use App\Http\Controllers\PublicSite\TripPlannerController;
+use App\Http\Controllers\WebFiksApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'beranda')->name('home');
@@ -77,6 +78,32 @@ Route::get('/profil', [PrototypeParityController::class, 'show'])->defaults('ini
 Route::get('/admin-panel', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'admin')->defaults('initialRole', 'admin')->name('prototype.admin');
 Route::get('/gudang', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'gudang')->defaults('initialRole', 'gudang')->name('prototype.gudang');
 Route::get('/owner', [PrototypeParityController::class, 'show'])->defaults('initialPage', 'owner')->defaults('initialRole', 'owner')->name('prototype.owner');
+
+Route::prefix('webfiks/api')->as('webfiks.')->group(function (): void {
+    Route::get('/state', [WebFiksApiController::class, 'state'])->name('state');
+    Route::post('/orders', [WebFiksApiController::class, 'storeOrder'])->name('orders.store');
+    Route::post('/orders/{order:id}/cancel', [WebFiksApiController::class, 'cancelOrder'])->name('orders.cancel');
+    Route::post('/orders/{order:id}/status', [WebFiksApiController::class, 'updateOrderStatus'])->name('orders.status');
+    Route::post('/orders/{order:id}/return', [WebFiksApiController::class, 'completeReturn'])->name('orders.return');
+    Route::post('/products', [WebFiksApiController::class, 'storeProduct'])->name('products.store');
+    Route::put('/products/{product:id}', [WebFiksApiController::class, 'updateProduct'])->name('products.update');
+    Route::delete('/products/{product:id}', [WebFiksApiController::class, 'destroyProduct'])->name('products.destroy');
+    Route::put('/products/{product:id}/stock', [WebFiksApiController::class, 'updateStock'])->name('products.stock');
+    Route::put('/products/{product:id}/guide', [WebFiksApiController::class, 'updateGuide'])->name('products.guide');
+    Route::post('/categories', [WebFiksApiController::class, 'storeCategory'])->name('categories.store');
+    Route::put('/categories/{category:id}', [WebFiksApiController::class, 'updateCategory'])->name('categories.update');
+    Route::delete('/categories/{category:id}', [WebFiksApiController::class, 'destroyCategory'])->name('categories.destroy');
+    Route::post('/payments', [WebFiksApiController::class, 'storePayment'])->name('payments.store');
+    Route::post('/recommendations', [WebFiksApiController::class, 'storeRecommendation'])->name('recommendations.store');
+    Route::delete('/recommendations/{ruleId}', [WebFiksApiController::class, 'destroyRecommendation'])->name('recommendations.destroy');
+    Route::post('/users', [WebFiksApiController::class, 'storeUser'])->name('users.store');
+    Route::patch('/users/{user:id}', [WebFiksApiController::class, 'updateUser'])->name('users.update');
+    Route::delete('/users/{user:id}', [WebFiksApiController::class, 'destroyUser'])->name('users.destroy');
+    Route::post('/auth/register', [WebFiksApiController::class, 'register'])->name('auth.register');
+    Route::post('/auth/login', [WebFiksApiController::class, 'login'])->name('auth.login');
+    Route::post('/auth/logout', [WebFiksApiController::class, 'logout'])->name('auth.logout');
+    Route::put('/profile', [WebFiksApiController::class, 'updateProfile'])->name('profile.update');
+});
 
 Route::get('/keranjang', [RetailCartController::class, 'index'])->name('retail.cart.index');
 Route::post('/keranjang', [RetailCartController::class, 'store'])->name('retail.cart.store');

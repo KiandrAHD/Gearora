@@ -1747,6 +1747,7 @@
   <div id="modal-backdrop" onclick="if(event.target===this)closeModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/60 backdrop-blur-md p-4">
     <div id="modal-content" class="vt-gear-card rounded-3xl max-w-2xl w-full p-7 shadow-2xl transform transition-all max-h-[90vh] overflow-y-auto"></div>
   </div>
+  <div id="webfiks-toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-full bg-forest text-[#F8F6EE] shadow-lg border border-white/20 text-xs font-medium transition-all"></div>
 
 
 
@@ -2748,6 +2749,9 @@
     function switchRole(newRole) {
       state.role = newRole;
       try { sessionStorage.setItem('gearora_role', newRole); } catch (e) {}
+      if (newRole === 'guest') {
+        webfiksApi('/webfiks/api/auth/logout', 'POST', {}, true);
+      }
       state.accountDropdownOpen = false;
       state.ownerReportDropdownOpen = false;
       if (newRole === 'admin') goPage('admin');
@@ -2971,8 +2975,8 @@
             ` : `
               <div class="relative">
                 <button onclick="state.accountDropdownOpen = !state.accountDropdownOpen; renderNavbar()" class="rounded-full pl-2 pr-3.5 py-1 ${overDarkHero ? 'gr-btn-glass-frost' : 'gr-btn-glass-light'} flex items-center gap-2">
-                  <div class="w-6 h-6 rounded-full bg-forest text-[#F8F6EE] text-[11px] font-bold flex items-center justify-center">HR</div>
-                  <span class="text-xs font-medium">Heikmatiar R.</span>
+                  <div class="w-6 h-6 rounded-full bg-forest text-[#F8F6EE] text-[11px] font-bold flex items-center justify-center">${((state.currentProfile && state.currentProfile.name) || 'Heikmatiar R').split(/\s+/).slice(0, 2).map(w => (w[0] || '').toUpperCase()).join('') || 'U'}</div>
+                  <span class="text-xs font-medium">${(state.currentProfile && state.currentProfile.name) || 'Heikmatiar R.'}</span>
                 </button>
                 ${state.accountDropdownOpen ? `
                   <div class="absolute right-0 mt-2 w-48 gr-glass-panel-light text-ink rounded-2xl p-1.5 z-50">
@@ -3883,7 +3887,7 @@
       }
     }
 
-    function handleLgsSignInSubmit(evt) {
+    async function handleLgsSignInSubmit(evt) {
       if (evt) evt.preventDefault();
       if (state.lgsPhase === 'busy') return;
       const emailEl = document.getElementById('lgs-email-input');
@@ -3908,31 +3912,34 @@
       state.lgsPhase = 'busy';
       renderViewport();
 
-      setTimeout(() => {
-        state.lgsSquish += 1;
-        state.lgsPhase = 'done';
-        renderViewport();
+      const res = await webfiksApi('/webfiks/api/auth/login', 'POST', {
+        email: emailVal,
+        password: pwVal,
+        mode: state.lgsMode,
+      }, true);
 
-        if (state.lgsMode === 'password') {
-          const lower = emailVal.toLowerCase();
-          setTimeout(() => {
-            state.lgsPhase = 'idle';
-            if (lower.includes('admin') || lower.includes('kiandra')) {
-              switchRole('admin');
-            } else if (lower.includes('gudang') || lower.includes('salman')) {
-              switchRole('gudang');
-            } else if (lower.includes('owner') || lower.includes('pemilik') || lower.includes('queenza')) {
-              switchRole('owner');
-            } else {
-              switchRole('customer');
-              goPage('beranda');
-            }
-          }, 950);
-        }
-      }, 650);
+      if (!res || !res.ok) {
+        state.lgsPhase = 'idle';
+        state.lgsError = { field: 'email', text: (res && res.message) || 'Gagal masuk ke akun.' };
+        renderViewport();
+        return;
+      }
+
+      state.lgsSquish += 1;
+      state.lgsPhase = 'done';
+      renderViewport();
+
+      if (state.lgsMode === 'password') {
+        const nextRole = res.role || 'customer';
+        setTimeout(() => {
+          state.lgsPhase = 'idle';
+          switchRole(nextRole);
+          if (nextRole === 'customer') goPage('beranda');
+        }, 700);
+      }
     }
 
-    function handleLgsRegisterSubmit(evt) {
+    async function handleLgsRegisterSubmit(evt) {
       if (evt) evt.preventDefault();
       if (state.lgsRegPhase === 'busy') return;
 
@@ -3979,17 +3986,36 @@
       state.lgsRegPhase = 'busy';
       renderViewport();
 
-      setTimeout(() => {
-        state.lgsSquish += 1;
-        state.lgsRegPhase = 'done';
-        renderViewport();
+      const res = await webfiksApi('/webfiks/api/auth/register', 'POST', {
+        name: nameVal,
+        username: userVal,
+        email: emailVal,
+        phone: phoneVal,
+        address: addrVal,
+        password: passVal,
+      }, true);
 
-        setTimeout(() => {
-          state.lgsRegPhase = 'idle';
-          switchRole('customer');
-          goPage('beranda');
-        }, 950);
-      }, 650);
+      if (!res || !res.ok) {
+        state.lgsRegPhase = 'idle';
+        state.lgsRegError = (res && res.message) || 'Pendaftaran gagal disimpan.';
+        renderViewport();
+        return;
+      }
+
+      if (!res.state || !res.state.currentProfile) {
+        state.currentProfile = { name: nameVal, email: emailVal, phone: phoneVal, address: addrVal, role: 'pelanggan' };
+      }
+
+      state.lgsSquish += 1;
+      state.lgsRegPhase = 'done';
+      renderViewport();
+
+      setTimeout(() => {
+        state.lgsRegPhase = 'idle';
+        switchRole('customer');
+        goPage('beranda');
+        showGlobalToast(res.message || 'Pendaftaran berhasil.');
+      }, 700);
     }
 
     function renderMasuk() {
@@ -4602,71 +4628,138 @@
     function getBookingData() {
       const p = PRODUCTS.find(x => x.id === state.currentProductId) || PRODUCTS[0];
       const selSize = getSelectedSizeObj(p);
+      const txMode = state.bookingTxMode || 'sewa';
       const d1 = new Date(state.startDate);
       const d2 = new Date(state.endDate);
       const diffDays = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) || 2);
       const qty = Math.max(1, Number(state.qty) || 1);
-      const sub = p.rentPrice * qty * diffDays;
-      const upfront = Math.round(sub * 0.5);
+      const isBeli = txMode === 'beli';
+      const unitRate = isBeli ? p.buyPrice : p.rentPrice;
+      const sub = isBeli ? (unitRate * qty) : (unitRate * qty * diffDays);
+      const upfront = isBeli ? sub : Math.round(sub * 0.5);
       return {
+        product: p,
+        selSize,
+        txMode,
+        isBeli,
         title: `${qty}x ${p.name} (Ukuran ${selSize.label})`,
+        days: diffDays,
         daysLabel: `${diffDays} Hari`,
         totalRent: sub,
         upfront50: upfront,
         remaining50: sub - upfront,
         items: [
-          { name: p.name, size: `Ukuran ${selSize.label}`, qty: qty, rate: p.rentPrice, days: diffDays, sub: sub, img: p.img }
+          { name: p.name, size: `Ukuran ${selSize.label}`, sizeLabel: selSize.label, stock: selSize.stock, qty: qty, rate: unitRate, days: diffDays, sub: sub, img: p.img }
         ]
       };
     }
 
+    async function submitCustomerOrder() {
+      if (state.isSubmittingOrder) return;
+      const b = getBookingData();
+      if (b.selSize.stock < state.qty) {
+        showGlobalToast(`Stok ukuran ${b.selSize.label} sisa ${b.selSize.stock} unit.`, true);
+        return;
+      }
+      state.isSubmittingOrder = true;
+      renderViewport();
+
+      const res = await webfiksApi('/webfiks/api/orders', 'POST', {
+        tx_type: b.txMode,
+        product_id: b.product.id,
+        size_label: b.selSize.label,
+        qty: state.qty,
+        start_date: state.startDate,
+        end_date: state.endDate,
+        payment_method: state.bookingPaymentMethod || 'Transfer BCA',
+      });
+
+      state.isSubmittingOrder = false;
+      if (!res || !res.ok) {
+        renderViewport();
+        return;
+      }
+
+      if (res.txType === 'beli') {
+        state.orderTab = 'selesai';
+        goPage('pesanan-saya');
+      } else {
+        state.selectedOrderId = res.orderId || (ADMIN_ORDERS[0] && ADMIN_ORDERS[0].id);
+        state.orderTab = 'berjalan';
+        goPage('detail-pesanan');
+      }
+    }
+
+    async function cancelCustomerOrder(orderId) {
+      closeModal();
+      const res = await webfiksApi(`/webfiks/api/orders/${orderId}/cancel`, 'POST', {});
+      if (res && res.ok) {
+        renderViewport();
+      }
+    }
+
     function renderFormPemesanan() {
       const b = getBookingData();
+      const payMethod = state.bookingPaymentMethod || 'Transfer BCA';
+      const outOfStock = b.selSize.stock < 1 || state.qty > b.selSize.stock;
       return `
         <section class="pt-28 pb-20 px-4 md:px-10 max-w-6xl mx-auto">
           ${brandSectionHeader('07', 'Form Pemesanan', 'Pengajuan Penyewaan & Jaminan Awal 50%.', 'Pelanggan cukup membayar 50% (setengah) dari total harga sewa di awal sebagai jaminan pemesanan.')}
-
-
 
           <div class="grid lg:grid-cols-12 gap-8">
             <div data-floo-reveal data-vt-tilt="2" style="--floo-delay: 60ms" class="lg:col-span-7 vt-gear-card p-7 space-y-6">
               <div>
                 <label class="text-xs font-semibold text-ink block mb-2">Jenis Transaksi</label>
                 <div class="grid grid-cols-2 gap-3">
-                  <button class="py-3 px-4 rounded-xl bg-forest text-[#F8F6EE] text-xs font-semibold">Penyewaan Alat (Jaminan Awal 50%)</button>
-                  <button class="py-3 px-4 rounded-xl bg-canvas border border-sand-line text-ink/70 text-xs font-medium">Pembelian Unit (Lunas 100%)</button>
+                  <button type="button" onclick="state.bookingTxMode='sewa'; renderViewport()" class="py-3 px-4 rounded-xl text-xs font-semibold transition ${!b.isBeli ? 'bg-forest text-[#F8F6EE]' : 'bg-canvas border border-sand-line text-ink/70'}">Penyewaan Alat (Jaminan Awal 50%)</button>
+                  <button type="button" onclick="state.bookingTxMode='beli'; renderViewport()" class="py-3 px-4 rounded-xl text-xs font-semibold transition ${b.isBeli ? 'bg-forest text-[#F8F6EE]' : 'bg-canvas border border-sand-line text-ink/70'}">Pembelian Unit (Lunas 100%)</button>
                 </div>
               </div>
 
+              ${!b.isBeli ? `
               <div>
                 <label class="text-xs font-semibold text-ink block mb-2">Periode Tanggal Sewa</label>
                 <div class="grid grid-cols-2 gap-3">
-                  <div class="p-3.5 rounded-xl vt-subglass">
+                  <label class="p-3.5 rounded-xl vt-subglass block">
                     <span class="text-[11px] text-ink/55 block">Tanggal Mulai Sewa</span>
-                    <span class="font-display font-bold text-sm text-ink">${state.startDate}</span>
-                  </div>
-                  <div class="p-3.5 rounded-xl vt-subglass">
-                    <span class="text-[11px] text-ink/55 block">Tanggal Selesai Sewa</span>
-                    <span class="font-display font-bold text-sm text-ink">${state.endDate} (${b.daysLabel})</span>
-                  </div>
+                    <input type="date" value="${state.startDate}" onchange="state.startDate=this.value; renderViewport()" class="font-display font-bold text-sm text-ink bg-transparent w-full focus:outline-none mt-0.5" />
+                  </label>
+                  <label class="p-3.5 rounded-xl vt-subglass block">
+                    <span class="text-[11px] text-ink/55 block">Tanggal Selesai Sewa (${b.daysLabel})</span>
+                    <input type="date" value="${state.endDate}" onchange="state.endDate=this.value; renderViewport()" class="font-display font-bold text-sm text-ink bg-transparent w-full focus:outline-none mt-0.5" />
+                  </label>
+                </div>
+              </div>
+              ` : ''}
+
+              <div>
+                <label class="text-xs font-semibold text-ink block mb-2">Metode Pembayaran</label>
+                <div class="grid grid-cols-3 gap-2.5">
+                  ${['Transfer BCA', 'QRIS', 'Tunai di Basecamp'].map(m => `
+                    <button type="button" onclick="state.bookingPaymentMethod='${m}'; renderViewport()" class="py-2.5 px-3 rounded-xl text-xs font-semibold transition ${payMethod === m ? 'bg-forest text-[#F8F6EE]' : 'bg-canvas border border-sand-line text-ink/75'}">${m}</button>
+                  `).join('')}
                 </div>
               </div>
 
               <div>
                 <div class="flex items-center justify-between mb-2.5">
-                  <label class="text-xs font-semibold text-ink">Daftar Perlengkapan & Ukuran</label>
-                  <button onclick="goPage('katalog')" class="text-xs font-medium text-forest hover:underline">+ Tambah Perlengkapan</button>
+                  <label class="text-xs font-semibold text-ink">Daftar Perlengkapan & Ukuran (Stok Tersedia: ${b.selSize.stock} Unit)</label>
+                  <button onclick="goPage('katalog')" class="text-xs font-medium text-forest hover:underline">Ganti Perlengkapan</button>
                 </div>
                 <div class="space-y-3">
                   ${b.items.map(it => `
-                    <div class="p-4 rounded-2xl vt-subglass flex items-center gap-4">
+                    <div class="p-4 rounded-2xl vt-subglass flex flex-wrap items-center gap-4">
                       <img src="${it.img}" class="w-16 h-16 rounded-lg object-cover border border-sand-line" />
-                      <div class="flex-1">
-                        <span class="px-2 py-0.5 rounded bg-white border border-sand-line text-sage text-[11px] font-medium">${it.size}</span>
+                      <div class="flex-1 min-w-[180px]">
+                        <span class="px-2 py-0.5 rounded bg-white border border-sand-line text-sage text-[11px] font-medium">${it.size} · Sisa ${it.stock} unit</span>
                         <h4 class="font-display font-bold text-sm text-ink mt-1">${it.name}</h4>
-                        <p class="text-xs text-ink/65">${it.qty} Unit × ${formatRp(it.rate)} × ${it.days} Hari = <strong class="text-ink">${formatRp(it.sub)}</strong></p>
+                        <p class="text-xs text-ink/65">${b.isBeli ? `${it.qty} Unit × ${formatRp(it.rate)} = <strong class="text-ink">${formatRp(it.sub)}</strong>` : `${it.qty} Unit × ${formatRp(it.rate)} × ${it.days} Hari = <strong class="text-ink">${formatRp(it.sub)}</strong>`}</p>
                       </div>
-                      <span class="text-xs font-medium text-trail cursor-pointer">Hapus</span>
+                      <div class="flex items-center gap-2">
+                        <button type="button" onclick="state.qty=Math.max(1, state.qty-1); renderViewport()" class="w-7 h-7 rounded-lg bg-white border border-sand-line text-xs font-bold">-</button>
+                        <span class="font-display font-bold text-sm w-5 text-center">${state.qty}</span>
+                        <button type="button" onclick="state.qty=Math.min(Math.max(1, ${it.stock}), state.qty+1); renderViewport()" class="w-7 h-7 rounded-lg bg-white border border-sand-line text-xs font-bold">+</button>
+                      </div>
                     </div>
                   `).join('')}
                 </div>
@@ -4676,8 +4769,8 @@
             <!-- RINGKASAN BIAYA & JAMINAN 50% -->
             <div data-floo-reveal data-vt-tilt="2.5" style="--floo-delay: 130ms" class="lg:col-span-5 vt-gear-card overflow-hidden flex flex-col justify-between">
               <div class="bg-forest text-[#F8F6EE] p-6">
-                <span class="text-xs text-[#D9C9B2]">Ringkasan Pembayaran</span>
-                <h3 class="font-display font-bold text-xl mt-0.5">Rincian Biaya & Jaminan 50%</h3>
+                <span class="text-xs text-[#D9C9B2]">Ringkasan Pembayaran (${payMethod})</span>
+                <h3 class="font-display font-bold text-xl mt-0.5">${b.isBeli ? 'Rincian Pembelian Unit Baru' : 'Rincian Biaya & Jaminan 50%'}</h3>
               </div>
 
               <div class="p-7 space-y-4 flex-1">
@@ -4689,34 +4782,37 @@
                     </div>
                   `).join('')}
                   <div class="flex justify-between pt-3 border-t border-sand-line text-sm">
-                    <span class="font-semibold text-ink">Total Biaya Sewa Keseluruhan</span>
+                    <span class="font-semibold text-ink">${b.isBeli ? 'Total Pembelian Unit (100%)' : 'Total Biaya Sewa Keseluruhan'}</span>
                     <span class="font-display font-bold text-ink tabular-nums">${formatRp(b.totalRent)}</span>
                   </div>
                 </div>
 
-                <!-- Highlight Box: Jaminan Bayar di Awal 50% -->
                 <div class="p-4 rounded-2xl vt-subglass space-y-2">
                   <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-ink">Wajib Bayar di Awal (Jaminan 50%)</span>
-                    <span class="px-2 py-0.5 rounded bg-forest text-[#F8F6EE] text-[10px] font-medium">Setengah Total</span>
+                    <span class="text-xs font-semibold text-ink">${b.isBeli ? 'Total Bayar Lunas (100%)' : 'Wajib Bayar di Awal (Jaminan 50%)'}</span>
+                    <span class="px-2 py-0.5 rounded bg-forest text-[#F8F6EE] text-[10px] font-medium">${b.isBeli ? 'Lunas Penuh' : 'Setengah Total'}</span>
                   </div>
                   <div class="flex items-baseline justify-between">
-                    <span class="text-xs text-ink/70">50% × ${formatRp(b.totalRent)}</span>
+                    <span class="text-xs text-ink/70">${b.isBeli ? '100%' : '50%'} × ${formatRp(b.totalRent)}</span>
                     <span class="font-display font-bold text-2xl text-trail tabular-nums">${formatRp(b.upfront50)}</span>
                   </div>
                   <div class="pt-2 border-t border-sand-line flex items-center justify-between text-xs text-ink/75">
-                    <span>Sisa Pelunasan (50%):</span>
+                    <span>Sisa Pelunasan:</span>
                     <strong class="tabular-nums">${formatRp(b.remaining50)}</strong>
                   </div>
                 </div>
 
                 <label class="flex items-start gap-2.5 text-xs text-ink/80 cursor-pointer pt-1">
                   <input type="checkbox" checked class="mt-0.5 rounded text-forest" />
-                  <span>Saya menyetujui pembayaran jaminan awal 50% (${formatRp(b.upfront50)}) serta ketentuan perawatan perlengkapan Gearora.</span>
+                  <span>Saya menyetujui pembayaran sebesar ${formatRp(b.upfront50)} serta ketentuan perlengkapan Gearora.</span>
                 </label>
 
-                <button onclick="state.orderStatus='Diajukan'; goPage('detail-pesanan')" class="w-full py-3.5 rounded-xl bg-forest hover:bg-forest-deep text-[#F8F6EE] font-display font-semibold text-sm transition">
-                  Ajukan Pesanan (Jaminan ${formatRp(b.upfront50)}) →
+                <button
+                  type="button"
+                  ${outOfStock || state.isSubmittingOrder ? 'disabled' : ''}
+                  onclick="submitCustomerOrder()"
+                  class="w-full py-3.5 rounded-xl ${outOfStock ? 'bg-ink/40 cursor-not-allowed' : 'bg-forest hover:bg-forest-deep'} text-[#F8F6EE] font-display font-semibold text-sm transition">
+                  ${outOfStock ? 'Stok Ukuran Ini Habis' : state.isSubmittingOrder ? 'Memproses Pesanan...' : (b.isBeli ? `Beli Sekarang (${formatRp(b.upfront50)}) →` : `Ajukan Pesanan (Jaminan ${formatRp(b.upfront50)}) →`)}
                 </button>
               </div>
             </div>
@@ -4727,45 +4823,83 @@
     }
 
     // =========================================================================
-    // BAGIAN 8 & 9: PESANAN SAYA & DETAIL PESANAN
+    // BAGIAN 8 & 9: PESANAN SAYA & DETAIL PESANAN (LIVE DARI DATABASE)
     // =========================================================================
     function renderPesananSaya() {
-      const b = getBookingData();
+      const finishedStatuses = ['Selesai', 'Dibatalkan', 'Ditolak'];
+      const myCustId = state.currentProfile && state.currentProfile.role === 'pelanggan' ? state.currentProfile.id : null;
+      const scopedOrders = myCustId ? ADMIN_ORDERS.filter(o => o.customerId === myCustId) : ADMIN_ORDERS;
+      const scopedSales = myCustId && state.currentProfile ? OWNER_SALES_DATA.filter(s => s.buyer === state.currentProfile.name) : OWNER_SALES_DATA;
+      const runningOrders = scopedOrders.filter(o => !finishedStatuses.includes(o.status));
+      const historyOrders = scopedOrders.filter(o => finishedStatuses.includes(o.status));
+      const shownOrders = state.orderTab === 'berjalan' ? runningOrders : historyOrders;
+
       return `
         <section class="pt-28 pb-20 px-4 md:px-10 max-w-6xl mx-auto">
           <div data-floo-reveal class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-5 border-b border-sand-line">
             <div>
-              <span class="text-xs uppercase tracking-widest text-sage font-medium">Riwayat Penyewaan</span>
+              <span class="text-xs uppercase tracking-widest text-sage font-medium">Riwayat Penyewaan & Pembelian</span>
               <h1 class="font-display font-bold text-3xl text-ink mt-1">Pesanan Saya</h1>
             </div>
             <div class="inline-flex p-1 rounded-full bg-white border border-sand-line">
-              <button onclick="state.orderTab='berjalan'; renderViewport()" class="px-4 py-1.5 rounded-full text-xs font-medium transition ${state.orderTab === 'berjalan' ? 'bg-forest text-[#F8F6EE]' : 'text-ink/70'}">Pesanan Berjalan (1)</button>
-              <button onclick="state.orderTab='selesai'; renderViewport()" class="px-4 py-1.5 rounded-full text-xs font-medium transition ${state.orderTab === 'selesai' ? 'bg-forest text-[#F8F6EE]' : 'text-ink/70'}">Selesai / Dibatalkan (2)</button>
+              <button onclick="state.orderTab='berjalan'; renderViewport()" class="px-4 py-1.5 rounded-full text-xs font-medium transition ${state.orderTab === 'berjalan' ? 'bg-forest text-[#F8F6EE]' : 'text-ink/70'}">Pesanan Berjalan (${runningOrders.length})</button>
+              <button onclick="state.orderTab='selesai'; renderViewport()" class="px-4 py-1.5 rounded-full text-xs font-medium transition ${state.orderTab === 'selesai' ? 'bg-forest text-[#F8F6EE]' : 'text-ink/70'}">Selesai / Dibatalkan (${historyOrders.length + scopedSales.length})</button>
             </div>
           </div>
 
-          <div data-floo-reveal data-vt-tilt="3" style="--floo-delay: 80ms" onclick="goPage('detail-pesanan')" class="vt-gear-card overflow-hidden cursor-pointer">
-            <img src="/images/products/tenda/1-tenda-1.jpg" alt="" aria-hidden="true" class="vt-card-bleed" /><div class="bg-white/35 backdrop-blur-md px-6 py-3 border-b border-white/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="font-semibold text-ink">Pesanan #GR-2026-0041</span>
-              <span class="text-ink/70">Periode: ${state.startDate} s.d. ${state.endDate} (${b.daysLabel})</span>
-              <span class="px-3 py-0.5 rounded-full text-[11px] font-semibold ${state.orderStatus === 'Diajukan' ? 'bg-forest text-[#F8F6EE]' : 'bg-red-600 text-white'}">${state.orderStatus}</span>
-            </div>
-            <div class="p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div class="flex items-center gap-4">
-                <img src="/images/products/tenda/1-tenda-1.jpg" class="w-20 h-20 rounded-xl object-cover border border-sand-line" />
+          <div class="space-y-5">
+            ${shownOrders.map((ord, idx) => {
+              const pImg = ord.productImg || (PRODUCTS.find(x => x.id === ord.productId)?.img) || '/images/products/tenda/1-tenda-1.jpg';
+              const isCancel = ['Dibatalkan', 'Ditolak'].includes(ord.status);
+              return `
+                <div data-floo-reveal data-vt-tilt="2.2" style="--floo-delay: ${Math.min(240, idx * 50)}ms" onclick="state.selectedOrderId=${ord.id}; goPage('detail-pesanan')" class="vt-gear-card overflow-hidden cursor-pointer">
+                  <img src="${pImg}" alt="" aria-hidden="true" class="vt-card-bleed" />
+                  <div class="bg-white/35 backdrop-blur-md px-6 py-3 border-b border-white/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold text-ink">Pesanan ${ord.no} · ${ord.cust}</span>
+                    <span class="text-ink/70">Periode: ${ord.dates} (${ord.days} Hari)</span>
+                    <span class="px-3 py-0.5 rounded-full text-[11px] font-semibold ${isCancel ? 'bg-red-600 text-white' : 'bg-forest text-[#F8F6EE]'}">${ord.status}</span>
+                  </div>
+                  <div class="p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div class="flex items-center gap-4">
+                      <img src="${pImg}" class="w-20 h-20 rounded-xl object-cover border border-sand-line" />
+                      <div>
+                        <h3 class="font-display font-bold text-lg text-ink">${ord.items}</h3>
+                        <p class="text-xs text-ink/65 mt-1">Total Sewa: <strong>${formatRp(ord.total)}</strong> · <span class="text-trail font-semibold">Jaminan Awal (50%): ${formatRp(ord.dp50)}</span></p>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between md:justify-end gap-6 border-t md:border-t-0 pt-4 md:pt-0 border-sand-line">
+                      <div class="text-left md:text-right">
+                        <span class="text-[11px] text-ink/55 block">${ord.payStatus}</span>
+                        <span class="font-display font-bold text-xl text-ink tabular-nums">${formatRp(ord.dp50)} <span class="text-xs font-normal text-ink/60">/ ${formatRp(ord.total)}</span></span>
+                      </div>
+                      ${vtCtaButton("Lihat Detail", `event.stopPropagation(); state.selectedOrderId=${ord.id}; goPage('detail-pesanan')`, "shrink-0")}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            ${state.orderTab === 'selesai' ? scopedSales.map(sl => `
+              <div class="vt-gear-card p-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h3 class="font-display font-bold text-lg text-ink">${b.items.map(i => `${i.qty}x ${i.name} (${i.size})`).join(' · ')}</h3>
-                  <p class="text-xs text-ink/65 mt-1">Total Sewa: <strong>${formatRp(b.totalRent)}</strong> · <span class="text-trail font-semibold">Jaminan Awal (50%): ${formatRp(b.upfront50)}</span></p>
+                  <span class="px-2.5 py-0.5 rounded-full bg-sage text-white text-[10px] font-semibold">PEMBELIAN UNIT BARU · ${sl.no}</span>
+                  <h3 class="font-display font-bold text-base text-ink mt-1.5">${sl.item}</h3>
+                  <p class="text-xs text-ink/65 mt-0.5">Pembeli: ${sl.buyer} · Tanggal: ${sl.date} · Metode: ${sl.method}</p>
+                </div>
+                <div class="text-right">
+                  <span class="text-[11px] text-sage font-semibold block">${sl.status}</span>
+                  <strong class="font-display font-bold text-lg text-ink">${formatRp(sl.total)}</strong>
                 </div>
               </div>
-              <div class="flex items-center justify-between md:justify-end gap-6 border-t md:border-t-0 pt-4 md:pt-0 border-sand-line">
-                <div class="text-left md:text-right">
-                  <span class="text-[11px] text-ink/55 block">Jaminan Awal (50%)</span>
-                  <span class="font-display font-bold text-xl text-ink tabular-nums">${formatRp(b.upfront50)} <span class="text-xs font-normal text-ink/60">/ ${formatRp(b.totalRent)}</span></span>
-                </div>
-                ${vtCtaButton("Lihat Detail", "event.stopPropagation(); goPage('detail-pesanan')", "shrink-0")}
+            `).join('') : ''}
+
+            ${shownOrders.length === 0 && state.orderTab === 'berjalan' ? `
+              <div class="vt-gear-card p-10 text-center space-y-3">
+                <h3 class="font-display font-bold text-lg text-ink">Belum Ada Pesanan Berjalan</h3>
+                <p class="text-xs text-ink/70">Silakan pilih perlengkapan di Katalog untuk mengajukan penyewaan baru.</p>
+                <button onclick="goPage('katalog')" class="px-5 py-2.5 rounded-xl bg-forest text-[#F8F6EE] text-xs font-semibold">Jelajahi Katalog →</button>
               </div>
-            </div>
+            ` : ''}
           </div>
         </section>
         ${renderFooter()}
@@ -4773,23 +4907,30 @@
     }
 
     function renderDetailPesanan() {
-      const b = getBookingData();
+      const ord = ADMIN_ORDERS.find(o => o.id === state.selectedOrderId) || ADMIN_ORDERS[0];
+      if (!ord) {
+        return `<section class="pt-28 pb-20 px-4 max-w-5xl mx-auto"><p class="text-sm">Pesanan tidak ditemukan.</p></section>${renderFooter()}`;
+      }
+      const remaining50 = Math.max(0, ord.total - ord.paidAmount);
+      const penalty = (ord.lateDays || 0) * (ord.dailyRate || 0) + (ord.condFee || 0);
+      const isCancel = ['Dibatalkan', 'Ditolak'].includes(ord.status);
+
       return `
         <section class="pt-28 pb-20 px-4 md:px-10 max-w-5xl mx-auto">
           <div class="flex items-center justify-between mb-6">
             <button onclick="goPage('pesanan-saya')" class="px-4 py-2 rounded-full bg-white border border-sand-line text-xs font-medium text-ink hover:bg-forest hover:text-[#F8F6EE] transition">← Kembali ke Pesanan Saya</button>
-            <span class="text-xs text-sage font-medium">Detail Pesanan</span>
+            <span class="text-xs text-sage font-medium">Detail Pesanan Tersimpan</span>
           </div>
 
           <div data-floo-reveal data-vt-tilt="1.8" class="vt-gear-card overflow-hidden">
             <div class="bg-forest text-[#F8F6EE] p-7 sm:p-8 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <span class="text-xs text-[#D9C9B2]">Nomor Pesanan #GR-2026-0041</span>
-                <h1 class="font-display font-bold text-2xl sm:text-3xl mt-1">Penyewaan Perlengkapan (${b.daysLabel})</h1>
-                <p class="text-xs text-[#F8F6EE]/80 mt-1">Mulai: ${state.startDate} · Selesai: ${state.endDate}</p>
+                <span class="text-xs text-[#D9C9B2]">Nomor Pesanan ${ord.no} · ${ord.cust}</span>
+                <h1 class="font-display font-bold text-2xl sm:text-3xl mt-1">Penyewaan Perlengkapan (${ord.days} Hari)</h1>
+                <p class="text-xs text-[#F8F6EE]/80 mt-1">Periode Sewa: ${ord.dates}</p>
               </div>
-              <span class="px-4 py-1.5 rounded-full text-xs font-semibold ${state.orderStatus === 'Diajukan' ? 'bg-[#F8F6EE] text-ink' : 'bg-red-600 text-white'}">
-                Status: ${state.orderStatus}
+              <span class="px-4 py-1.5 rounded-full text-xs font-semibold ${isCancel ? 'bg-red-600 text-white' : 'bg-[#F8F6EE] text-ink'}">
+                Status: ${ord.status}
               </span>
             </div>
 
@@ -4798,34 +4939,32 @@
                 <div class="p-5 rounded-2xl vt-subglass">
                   <span class="text-xs font-semibold text-ink">Rincian Barang & Jaminan 50%</span>
                   <ul class="mt-3 space-y-2.5 text-xs">
-                    ${b.items.map(it => `
-                      <li class="flex justify-between"><span>${it.qty}x ${it.name} (${it.size})</span><strong class="tabular-nums">${formatRp(it.sub)}</strong></li>
-                    `).join('')}
-                    <li class="flex justify-between pt-2 border-t border-sand-line font-semibold text-ink"><span>Total Biaya Sewa (100%)</span><strong class="tabular-nums">${formatRp(b.totalRent)}</strong></li>
-                    <li class="flex justify-between text-trail font-semibold"><span>Wajib Bayar di Awal / Jaminan (50%)</span><strong class="tabular-nums">${formatRp(b.upfront50)}</strong></li>
-                    <li class="flex justify-between text-ink/75"><span>Sisa Pelunasan (50%)</span><strong class="tabular-nums">${formatRp(b.remaining50)}</strong></li>
-                    <li class="flex justify-between text-ink/75"><span>Denda Keterlambatan / Kerusakan</span><strong class="tabular-nums">Rp 0</strong></li>
+                    <li class="flex justify-between gap-3"><span>${ord.items}</span><strong class="tabular-nums shrink-0">${formatRp(ord.total)}</strong></li>
+                    <li class="flex justify-between pt-2 border-t border-sand-line font-semibold text-ink"><span>Total Biaya Sewa (100%)</span><strong class="tabular-nums">${formatRp(ord.total)}</strong></li>
+                    <li class="flex justify-between text-trail font-semibold"><span>Wajib Bayar di Awal / Jaminan (50%)</span><strong class="tabular-nums">${formatRp(ord.dp50)}</strong></li>
+                    <li class="flex justify-between text-ink/75"><span>Sisa Pelunasan</span><strong class="tabular-nums">${formatRp(remaining50)}</strong></li>
+                    <li class="flex justify-between text-ink/75"><span>Denda Keterlambatan / Kerusakan</span><strong class="tabular-nums">${formatRp(penalty)}</strong></li>
                   </ul>
                 </div>
 
                 <div class="space-y-4">
                   <div class="p-5 rounded-2xl vt-subglass">
-                    <span class="text-xs font-semibold text-ink">Informasi Pembayaran Jaminan Awal (50%)</span>
-                    <p class="text-xs font-semibold text-ink mt-1">Tagihan Jaminan (50%): <span class="text-trail">${formatRp(b.upfront50)}</span> dari Total ${formatRp(b.totalRent)}</p>
-                    <p class="text-xs text-ink/70 mt-1.5 leading-relaxed">Pembayaran uang jaminan sebesar 50% (${formatRp(b.upfront50)}) dilakukan di awal melalui transfer BCA 1234567890 a.n. Gearora atau tunai di basecamp.</p>
+                    <span class="text-xs font-semibold text-ink">Informasi Pembayaran (${ord.payStatus})</span>
+                    <p class="text-xs font-semibold text-ink mt-1">Tagihan Jaminan (50%): <span class="text-trail">${formatRp(ord.dp50)}</span> dari Total ${formatRp(ord.total)}</p>
+                    <p class="text-xs text-ink/70 mt-1.5 leading-relaxed">Pembayaran uang jaminan sebesar 50% (${formatRp(ord.dp50)}) dilakukan melalui transfer BCA 1234567890 a.n. Gearora, QRIS, atau tunai di basecamp.</p>
                   </div>
 
                   <div class="p-5 rounded-2xl vt-subglass">
                     <span class="text-xs font-semibold text-ink">Status Pengembalian Perlengkapan</span>
-                    <p class="text-xs text-ink/75 mt-1">Jadwal Kembali: <strong>${state.endDate}</strong> · Kondisi: <strong>Menunggu</strong> · Denda: <strong>Rp 0</strong></p>
+                    <p class="text-xs text-ink/75 mt-1">Periode: <strong>${ord.dates}</strong> · Status: <strong>${ord.status}</strong> · Denda: <strong>${formatRp(penalty)}</strong></p>
                   </div>
                 </div>
               </div>
 
-              ${state.orderStatus === 'Diajukan' ? `
+              ${['Diajukan', 'Dikonfirmasi'].includes(ord.status) ? `
                 <div class="pt-5 border-t border-sand-line flex flex-wrap items-center justify-between gap-4">
-                  <span class="text-xs text-ink/65">Pembatalan pesanan dapat dilakukan selama status pesanan masih <strong>Diajukan</strong>.</span>
-                  <button onclick="openCancelModal()" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">
+                  <span class="text-xs text-ink/65">Pesanan masih dapat dibatalkan sebelum barang diserahkan.</span>
+                  <button onclick="openCancelModal(${ord.id})" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">
                     Batalkan Pesanan
                   </button>
                 </div>
@@ -4837,18 +4976,20 @@
       `;
     }
 
-    function openCancelModal() {
+    function openCancelModal(orderId) {
+      const ord = ADMIN_ORDERS.find(o => o.id === (orderId || state.selectedOrderId)) || ADMIN_ORDERS[0];
+      if (!ord) return;
       const bd = document.getElementById('modal-backdrop');
       const mc = document.getElementById('modal-content');
       bd.classList.remove('hidden');
       bd.classList.add('flex');
       mc.innerHTML = `
         <span class="text-xs text-red-600 font-semibold">Konfirmasi Pembatalan</span>
-        <h3 class="font-display font-bold text-xl text-ink mt-1">Batalkan Pesanan #GR-2026-0041?</h3>
-        <p class="text-xs text-ink/70 mt-2 leading-relaxed">Jika dibatalkan, status pesanan akan berubah menjadi <strong>Dibatalkan</strong> dan ketersediaan stok pada tanggal tersebut dikembalikan.</p>
+        <h3 class="font-display font-bold text-xl text-ink mt-1">Batalkan Pesanan ${ord.no}?</h3>
+        <p class="text-xs text-ink/70 mt-2 leading-relaxed">Pesanan yang dibatalkan tidak dapat dilanjutkan kembali.</p>
         <div class="mt-6 flex items-center justify-end gap-3">
           <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-canvas border border-sand-line text-xs font-semibold text-ink">Kembali</button>
-          <button onclick="state.orderStatus='Dibatalkan'; closeModal(); renderViewport()" class="px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold">Ya, Batalkan Pesanan</button>
+          <button onclick="cancelCustomerOrder(${ord.id})" class="px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold">Ya, Batalkan</button>
         </div>
       `;
     }
@@ -5070,7 +5211,39 @@
       `;
     }
 
+    async function saveCustomerProfile() {
+      const name = document.getElementById('prof-name')?.value || '';
+      const email = document.getElementById('prof-email')?.value || '';
+      const phone = document.getElementById('prof-phone')?.value || '';
+      const address = document.getElementById('prof-address')?.value || '';
+      const newPass = document.getElementById('prof-pass-new')?.value || '';
+      const confPass = document.getElementById('prof-pass-conf')?.value || '';
+
+      if (newPass && newPass !== confPass) {
+        showGlobalToast('Konfirmasi kata sandi tidak cocok.', true);
+        return;
+      }
+
+      const res = await webfiksApi('/webfiks/api/profile', 'PUT', {
+        name,
+        email,
+        phone,
+        address,
+        new_password: newPass,
+      });
+      if (res && res.ok) {
+        state.profileSavedMsg = true;
+        renderViewport();
+      }
+    }
+
     function renderProfil() {
+      const prof = state.currentProfile || {
+        name: 'Heikmatiar Rabbaniy',
+        email: '541251139@student.smktelkom-pwt.sch.id',
+        phone: '0812-3456-7890',
+        address: 'Jl. DI Panjaitan, Purwokerto Selatan',
+      };
       return `
         <section class="pt-28 pb-20 px-4 md:px-10 max-w-4xl mx-auto">
           <div data-floo-reveal data-vt-tilt="1.5" class="vt-gear-card p-8 sm:p-10">
@@ -5079,39 +5252,39 @@
 
             ${state.profileSavedMsg ? `
               <div class="mt-4 p-4 rounded-xl bg-canvas border border-forest/30 text-forest text-xs font-semibold">
-                Perubahan data profil berhasil disimpan.
+                Profil berhasil diperbarui.
               </div>
             ` : ''}
 
             <div class="mt-6 grid sm:grid-cols-2 gap-4">
               <div>
                 <label class="text-xs font-medium text-ink/75 block mb-1">Nama Lengkap</label>
-                <input type="text" value="Heikmatiar Rabbaniy" class="w-full px-4 py-3 rounded-xl bg-canvas border border-sand-line text-sm" />
+                <input id="prof-name" type="text" value="${prof.name}" class="w-full px-4 py-3 rounded-xl bg-canvas border border-sand-line text-sm" />
               </div>
               <div>
                 <label class="text-xs font-medium text-ink/75 block mb-1">Email</label>
-                <input type="email" value="541251139@student.smktelkom-pwt.sch.id" class="w-full px-4 py-3 rounded-xl bg-canvas border border-sand-line text-sm" />
+                <input id="prof-email" type="email" value="${prof.email}" class="w-full px-4 py-3 rounded-xl bg-canvas border border-sand-line text-sm" />
               </div>
               <div>
                 <label class="text-xs font-medium text-ink/75 block mb-1">Nomor Telepon / WhatsApp</label>
-                <input type="text" value="0812-3456-7890" class="w-full px-4 py-3 rounded-xl bg-canvas border border-sand-line text-sm" />
+                <input id="prof-phone" type="text" value="${prof.phone}" class="w-full px-4 py-3 rounded-xl bg-canvas border border-sand-line text-sm" />
               </div>
               <div>
                 <label class="text-xs font-medium text-ink/75 block mb-1">Alamat Lengkap</label>
-                <input type="text" value="Jl. DI Panjaitan, Purwokerto Selatan" class="w-full px-4 py-3 rounded-xl bg-canvas border border-sand-line text-sm" />
+                <input id="prof-address" type="text" value="${prof.address}" class="w-full px-4 py-3 rounded-xl bg-canvas border border-sand-line text-sm" />
               </div>
             </div>
 
             <div class="mt-6 pt-6 border-t border-sand-line">
               <h3 class="font-display font-semibold text-base text-ink mb-3">Ubah Kata Sandi</h3>
               <div class="grid sm:grid-cols-3 gap-3">
-                <input type="password" placeholder="Kata Sandi Lama" class="px-4 py-3 rounded-xl bg-canvas border border-sand-line text-xs" />
-                <input type="password" placeholder="Kata Sandi Baru" class="px-4 py-3 rounded-xl bg-canvas border border-sand-line text-xs" />
-                <input type="password" placeholder="Ulangi Sandi Baru" class="px-4 py-3 rounded-xl bg-canvas border border-sand-line text-xs" />
+                <input id="prof-pass-old" type="password" placeholder="Kata Sandi Lama" class="px-4 py-3 rounded-xl bg-canvas border border-sand-line text-xs" />
+                <input id="prof-pass-new" type="password" placeholder="Kata Sandi Baru" class="px-4 py-3 rounded-xl bg-canvas border border-sand-line text-xs" />
+                <input id="prof-pass-conf" type="password" placeholder="Ulangi Sandi Baru" class="px-4 py-3 rounded-xl bg-canvas border border-sand-line text-xs" />
               </div>
             </div>
 
-            <button onclick="state.profileSavedMsg=true; renderViewport()" class="mt-6 px-6 py-3.5 rounded-xl bg-forest hover:bg-forest-deep text-[#F8F6EE] text-xs font-semibold transition">
+            <button type="button" onclick="saveCustomerProfile()" class="mt-6 px-6 py-3.5 rounded-xl bg-forest hover:bg-forest-deep text-[#F8F6EE] text-xs font-semibold transition">
               Simpan Perubahan →
             </button>
           </div>
@@ -5260,7 +5433,7 @@
 
     function gdBadge(statusText) {
       const s = String(statusText || '');
-      const stateTone = /Nonaktif|Diajukan|Ditolak|Terlambat|Rusak|Servis|Review/i.test(s)
+      const stateTone = /Nonaktif|Diajukan|Ditolak|Dibatalkan|Terlambat|Rusak|Servis|Review/i.test(s)
         ? 'coral'
         : /Selesai|Lunas|Disewa|Dikonfirmasi|Disiapkan|Baik|Aktif|Complete/i.test(s)
           ? 'teal'
@@ -5610,23 +5783,10 @@
       }, 4000);
     }
 
-    function advanceOrderStatus(orderId, targetStatus) {
-      const ord = ADMIN_ORDERS.find(o => o.id === orderId);
-      if (!ord) return;
-      const flow = ['Diajukan', 'Dikonfirmasi', 'Disiapkan', 'Disewa', 'Dikembalikan', 'Selesai'];
-      if (targetStatus) {
-        ord.status = targetStatus;
-      } else {
-        const idx = flow.indexOf(ord.status);
-        if (idx >= 0 && idx < flow.length - 1) ord.status = flow[idx + 1];
-      }
-      STOK_LOG.unshift({
-        tag: 'STATUS → ' + ord.status.toUpperCase(),
-        color: 'text-amber-300',
-        time: 'Baru saja',
-        text: `Pesanan ${ord.no} (${ord.cust}) diubah menjadi ${ord.status}.`
+    async function advanceOrderStatus(orderId, targetStatus) {
+      await webfiksApi(`/webfiks/api/orders/${orderId}/status`, 'POST', {
+        status: targetStatus || '',
       });
-      showAdminToast(`✓ Status pesanan ${ord.no} (${ord.cust}) berhasil diperbarui menjadi "${ord.status}".`);
     }
 
     function selectReturnOrder(orderId) {
@@ -5639,38 +5799,13 @@
       renderViewport();
     }
 
-    function completeOrderReturn(orderId) {
-      const ord = ADMIN_ORDERS.find(o => o.id === orderId);
-      if (!ord) return;
-      const lateFee = state.returnLateDays * ord.dailyRate;
-      const totalPenalty = lateFee + state.returnCondFee;
-      ord.status = 'Selesai';
-      ord.payStatus = 'Lunas 100%';
-      const prod = PRODUCTS.find(p => p.id === ord.productId);
-      if (prod) {
-        prod.stock += ord.qty;
-        const sObj = (prod.sizeOptions || []).find(s => s.label === ord.sizeLabel);
-        if (sObj) sObj.stock += ord.qty;
-      }
-      if (totalPenalty > 0) {
-        ADMIN_PAYMENTS.unshift({
-          id: Date.now(),
-          orderNo: ord.no,
-          cust: ord.cust,
-          totalRent: ord.total,
-          type: `Denda (${state.returnLateDays} Hr + ${state.returnCondType})`,
-          amount: totalPenalty,
-          method: 'Tunai di Basecamp',
-          status: 'Lunas'
-        });
-      }
-      STOK_LOG.unshift({
-        tag: `+${ord.qty} STOK KEMBALI`,
-        color: 'text-emerald-300',
-        time: 'Baru saja',
-        text: `${ord.items} (${ord.no}) dikembalikan kondisi ${state.returnCondType.toUpperCase()}. Stok bertambah kembali.`
+    async function completeOrderReturn(orderId) {
+      await webfiksApi(`/webfiks/api/orders/${orderId}/return`, 'POST', {
+        stage: 'admin',
+        late_days: state.returnLateDays || 0,
+        cond_type: state.returnCondType || 'Baik',
+        cond_fee: state.returnCondFee || 0,
       });
-      showAdminToast(`✓ Pengembalian ${ord.no} selesai dicatat! Stok ${ord.items} otomatis bertambah +${ord.qty} unit.`);
     }
 
     // =========================================================================
@@ -6305,7 +6440,7 @@
             { id: 'Perlu Konfirmasi', statuses: ['Diajukan'], tone: 'coral', icon: GD_ICONS.listChecks },
             { id: 'Disiapkan Gudang', statuses: ['Dikonfirmasi', 'Disiapkan'], tone: 'ochre', icon: GD_ICONS.clock3 },
             { id: 'Sedang Disewa', statuses: ['Disewa'], tone: 'teal', icon: GD_ICONS.zap },
-            { id: 'Selesai / Arsip', statuses: ['Dikembalikan', 'Selesai', 'Ditolak'], tone: 'ink', icon: GD_ICONS.shieldCheck },
+            { id: 'Selesai / Arsip', statuses: ['Dikembalikan', 'Selesai', 'Ditolak', 'Dibatalkan'], tone: 'ink', icon: GD_ICONS.shieldCheck },
           ];
           const activeLanes = state.adminLaneFilter === 'Semua Lane'
             ? laneDefs
@@ -6620,12 +6755,12 @@
                     <button type="button" class="gd-primary" onclick="openAddRekomRuleModal()">+ Tambah Aturan</button>
                   </header>
                   <div style="display:grid; gap:8px">
-                    ${ADMIN_REKOM_RULES.map((r, idx) => `
+                    ${ADMIN_REKOM_RULES.map((r) => `
                       <div class="gd-work-item">
                         <div class="gd-work-titlerow">
                           <strong>${r.title}</strong>
                           <button type="button" class="gd-secondary" style="min-block-size:24px; padding:2px 8px; font-size:10px; color:var(--gd-coral)"
-                            onclick="ADMIN_REKOM_RULES.splice(${idx},1); showAdminToast('✓ Aturan rekomendasi dihapus.')">Hapus</button>
+                            onclick="deleteRekomRule(${r.id})">Hapus</button>
                         </div>
                         <p class="gd-work-detail" style="margin-top:4px">Saran Gear: <b style="color:var(--gd-ink)">${r.gear}</b></p>
                       </div>
@@ -6653,7 +6788,7 @@
                 <header class="gd-panel-head">
                   <div>
                     <h2>Manajemen Akun Staf & Hak Akses Peran (users.role)</h2>
-                    <p>Ubah role langsung dari dropdown, klik status untuk toggle Aktif/Nonaktif, atau tambah pengguna baru</p>
+                    <p>Kelola peran pengguna, status aktif akun, atau tambahkan staf baru</p>
                   </div>
                   <button type="button" class="gd-primary" onclick="openAddUserModal()">+ Pop-up Tambah Pengguna</button>
                 </header>
@@ -6666,23 +6801,28 @@
                         <th>Alamat Email</th>
                         <th>Peran Sistem (users.role)</th>
                         <th>Status Akun (Klik Toggle)</th>
+                        <th>Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
-                      ${ADMIN_USERS.map((u, idx) => `
+                      ${ADMIN_USERS.map((u) => `
                         <tr>
                           <td><strong>${u.name}</strong></td>
                           <td>${u.email}</td>
                           <td>
-                            <select onchange="ADMIN_USERS[${idx}].role=this.value; showAdminToast('✓ Role ${u.name} diubah menjadi ' + this.value)" class="gd-select" style="width:auto; padding:5px 10px">
+                            <select onchange="updateAdminUserRole(${u.id}, this.value)" class="gd-select" style="width:auto; padding:5px 10px">
                               ${['admin', 'petugas_gudang', 'pemilik_usaha', 'pelanggan'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
                             </select>
                           </td>
                           <td>
-                            <button type="button" onclick="ADMIN_USERS[${idx}].active = !ADMIN_USERS[${idx}].active; showAdminToast('✓ Status akun ${u.name} diperbarui.')"
+                            <button type="button" onclick="toggleAdminUserActive(${u.id}, ${!u.active})"
                               style="background:transparent; border:0; padding:0">
                               ${gdBadge(u.active ? 'Aktif (Klik Nonaktifkan)' : 'Nonaktif (Klik Aktifkan)')}
                             </button>
+                          </td>
+                          <td>
+                            <button type="button" class="gd-secondary" style="min-block-size:28px; padding:3px 10px; font-size:10px; color:var(--gd-coral)"
+                              onclick="deleteAdminUser(${u.id})">Hapus</button>
                           </td>
                         </tr>
                       `).join('')}
@@ -6832,7 +6972,7 @@
       });
     }
 
-    function saveAdminProductForm(editId, sizeLen) {
+    async function saveAdminProductForm(editId, sizeLen) {
       const name = document.getElementById('fp-name').value.trim() || 'Gear Baru GEARORA';
       const brand = document.getElementById('fp-brand').value.trim().toUpperCase() || 'GEARORA';
       const category = document.getElementById('fp-cat').value;
@@ -6845,58 +6985,29 @@
         const stk = Number(document.getElementById('fp-sz-stk-' + i)?.value) || 0;
         sizeOptions.push({ label: lbl, stock: stk });
       }
-      const totalAvail = sizeOptions.reduce((a, b) => a + b.stock, 0);
 
-      if (editId) {
-        const p = PRODUCTS.find(x => x.id === editId);
-        if (p) {
-          Object.assign(p, {
-            name, brand, category, rentPrice, buyPrice, specs, sizeOptions,
-            stock: totalAvail,
-            defaultSize: sizeOptions[0]?.label || 'All-Size',
-            size: 'Opsi Size: ' + sizeOptions.map(s => `${s.label} (${s.stock})`).join(' · ')
-          });
-        }
+      const url = editId ? `/webfiks/api/products/${editId}` : '/webfiks/api/products';
+      const method = editId ? 'PUT' : 'POST';
+      const res = await webfiksApi(url, method, {
+        name,
+        brand,
+        category,
+        rent_price: rentPrice,
+        buy_price: buyPrice,
+        specs,
+        size_options: sizeOptions,
+      });
+
+      if (res && res.ok) {
         state.adminProductFormOpen = false;
         state.editingSizeOptions = null;
-        showAdminToast(`✓ Data produk "${name}" beserta stok per size berhasil diperbarui.`);
-      } else {
-        const newId = PRODUCTS.length + 1;
-        PRODUCTS.unshift({
-          id: newId,
-          serial: `GR-EQ//NEW-0${newId}`,
-          brand,
-          elevGrade: '3.000M · EXPEDITION GRADE',
-          name,
-          category,
-          rentPrice,
-          buyPrice,
-          type: 'SEWA & BELI',
-          status: 'Tersedia',
-          stock: totalAvail,
-          totalStock: totalAvail,
-          rentedStock: 0,
-          hasSize: true,
-          sizeLabel: 'Pilih Opsi Size',
-          sizeOptions,
-          defaultSize: sizeOptions[0]?.label || 'All-Size',
-          size: 'Opsi Size: ' + sizeOptions.map(s => `${s.label} (${s.stock})`).join(' · '),
-          condition: 'Baik · Lulus Inspeksi Basecamp',
-          img: '/images/products/tenda/1-tenda-1.jpg',
-          gallery: ['/images/products/tenda/1-tenda-1.jpg'],
-          specs,
-          guideTitle: 'Panduan Penggunaan & Perawatan ' + name,
-          guideTime: '± 5 Menit Persiapan',
-          guideSteps: [
-            { step: '01 · Pemeriksaan Awal', desc: 'Pastikan seluruh komponen lengkap sebelum digunakan di lapangan.' },
-            { step: '02 · Pemasangan', desc: 'Ikuti prosedur standar pemasangan sesuai spesifikasi produk.' },
-          ],
-          guideWarning: 'Bersihkan dan keringkan perlengkapan sebelum dikembalikan ke basecamp.'
-        });
-        state.adminProductFormOpen = false;
-        state.editingSizeOptions = null;
-        showAdminToast(`✓ Produk baru "${name}" (${brand}) berhasil ditambahkan ke katalog.`);
+        renderViewport();
       }
+    }
+
+    async function confirmDeleteProduct(prodId) {
+      closeModal();
+      await webfiksApi(`/webfiks/api/products/${prodId}`, 'DELETE', {});
     }
 
     function openDeleteProductModal(prodId) {
@@ -6906,18 +7017,18 @@
       const mc = document.getElementById('modal-content');
       bd.classList.remove('hidden'); bd.classList.add('flex');
       mc.innerHTML = `
-        <span class="text-xs font-mono uppercase tracking-widest text-red-600 font-bold">POP-UP KONFIRMASI HAPUS PRODUK</span>
-        <h3 class="font-display font-extrabold text-xl text-ink mt-1">Hapus "${p.name}" dari Katalog?</h3>
-        <p class="text-xs text-ink/70 mt-1">Tindakan ini akan menghapus produk ${p.name} (${p.brand}) dari daftar produk.</p>
+        <span class="text-xs font-semibold text-red-600">Hapus Produk</span>
+        <h3 class="font-display font-extrabold text-xl text-ink mt-1">Hapus "${p.name}"?</h3>
+        <p class="text-xs text-ink/70 mt-1">Produk ini tidak akan tampil lagi di katalog setelah dihapus.</p>
         <div class="mt-6 flex justify-end gap-2">
           <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-canvas text-xs font-bold">Batal</button>
-          <button onclick="const idx=PRODUCTS.findIndex(x=>x.id===${prodId}); if(idx>=0)PRODUCTS.splice(idx,1); closeModal(); showAdminToast('✓ Produk ${p.name} telah dihapus.')" class="px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold">Ya, Hapus Produk</button>
+          <button onclick="confirmDeleteProduct(${prodId})" class="px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold">Hapus</button>
         </div>
       `;
     }
 
     function openCategoryFormModal(editIdx = null) {
-      const c = editIdx !== null ? CATEGORIES[editIdx] : { id: '', name: '', code: `GR-CAT//0${CATEGORIES.length + 1}`, tag: 'OUTDOOR GEAR', elev: 'ALL-TERRAIN', count: 5, desc: '', img: '/images/products/tenda/1-tenda-1.jpg' };
+      const c = editIdx !== null ? CATEGORIES[editIdx] : { id: '', name: '', code: `GR-CAT//0${CATEGORIES.length + 1}`, tag: 'OUTDOOR GEAR', elev: 'ALL-TERRAIN', count: 0, desc: '', img: '/images/products/tenda/1-tenda-1.jpg' };
       const bd = document.getElementById('modal-backdrop');
       const mc = document.getElementById('modal-content');
       bd.classList.remove('hidden'); bd.classList.add('flex');
@@ -6939,27 +7050,29 @@
       `;
     }
 
-    function saveCategoryModal(editIdx) {
+    async function saveCategoryModal(editIdx) {
       const name = document.getElementById('fc-name').value.trim() || 'Kategori Baru';
       const code = document.getElementById('fc-code').value.trim() || 'GR-CAT//NEW';
       const tag = document.getElementById('fc-tag').value.trim() || 'EXPEDITION';
       const desc = document.getElementById('fc-desc').value.trim() || 'Perlengkapan ekspedisi outdoor terkurasi.';
-      if (editIdx !== null && CATEGORIES[editIdx]) {
-        Object.assign(CATEGORIES[editIdx], { name, code, tag, desc });
-        closeModal();
-        showAdminToast(`✓ Kategori "${name}" berhasil diperbarui.`);
+      closeModal();
+
+      if (editIdx !== null && CATEGORIES[editIdx] && CATEGORIES[editIdx].dbId) {
+        await webfiksApi(`/webfiks/api/categories/${CATEGORIES[editIdx].dbId}`, 'PUT', { name, code, tag, desc });
       } else {
-        CATEGORIES.push({ id: name, code, elev: 'ALL-TERRAIN', name, count: 4, tag, img: '/images/products/tenda/1-tenda-1.jpg', desc });
-        closeModal();
-        showAdminToast(`✓ Kategori baru "${name}" berhasil ditambahkan.`);
+        await webfiksApi('/webfiks/api/categories', 'POST', { name, code, tag, desc });
       }
     }
 
-    function deleteCategoryItem(idx) {
+    async function deleteCategoryItem(idx) {
       const c = CATEGORIES[idx];
       if (!c) return;
-      CATEGORIES.splice(idx, 1);
-      showAdminToast(`✓ Kategori "${c.name}" telah dihapus.`);
+      if (c.dbId) {
+        await webfiksApi(`/webfiks/api/categories/${c.dbId}`, 'DELETE', {});
+      } else {
+        CATEGORIES.splice(idx, 1);
+        showAdminToast(`✓ Kategori "${c.name}" telah dihapus.`);
+      }
     }
 
     function openStockUpdateModal(prodId) {
@@ -6990,29 +7103,21 @@
         </div>
         <div class="mt-6 flex justify-end gap-2">
           <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-canvas text-xs font-bold">Batal</button>
-          <button onclick="saveStockUpdateModal(${p.id})" class="px-5 py-2.5 rounded-xl bg-forest text-amber-300 font-mono text-xs font-bold">Simpan ke stok_barang</button>
+          <button onclick="saveStockUpdateModal(${p.id})" class="px-5 py-2.5 rounded-xl bg-forest text-amber-300 font-mono text-xs font-bold">Simpan Perubahan</button>
         </div>
       `;
     }
 
-    function saveStockUpdateModal(prodId) {
+    async function saveStockUpdateModal(prodId) {
       const p = PRODUCTS.find(x => x.id === prodId);
       if (!p) return;
-      p.condition = document.getElementById('fs-cond').value;
-      (p.sizeOptions || []).forEach((so, i) => {
+      const condition = document.getElementById('fs-cond').value;
+      const stocks = (p.sizeOptions || []).map((so, i) => {
         const val = Number(document.getElementById('fs-stk-' + i)?.value);
-        if (!Number.isNaN(val)) so.stock = val;
-      });
-      p.stock = (p.sizeOptions || []).reduce((a, b) => a + b.stock, 0);
-      p.size = 'Opsi Size: ' + (p.sizeOptions || []).map(s => `${s.label} (${s.stock})`).join(' · ');
-      STOK_LOG.unshift({
-        tag: 'UPDATE STOK // ' + p.brand,
-        color: 'text-emerald-300',
-        time: 'Baru saja',
-        text: `${p.name}: ${p.size} · Kondisi: ${p.condition}.`
+        return Number.isNaN(val) ? so.stock : val;
       });
       closeModal();
-      showAdminToast(`✓ Stok & kondisi "${p.name}" berhasil diperbarui dan tercatat di stok_barang.`);
+      await webfiksApi(`/webfiks/api/products/${prodId}/stock`, 'PUT', { condition, stocks });
     }
 
     function openEditGuideModal(prodId) {
@@ -7043,20 +7148,32 @@
       `;
     }
 
-    function saveEditGuideModal(prodId) {
+    async function saveEditGuideModal(prodId) {
       const p = PRODUCTS.find(x => x.id === prodId);
-      if (p) {
-        p.guideTitle = document.getElementById('fg-title')?.value || p.guideTitle;
-        p.guideWarning = document.getElementById('fg-warn')?.value || p.guideWarning;
-        (p.guideSteps || []).forEach((gs, i) => {
-          const tEl = document.getElementById('fg-st-title-' + i);
-          const dEl = document.getElementById('fg-st-desc-' + i);
-          if (tEl) gs.step = tEl.value;
-          if (dEl) gs.desc = dEl.value;
-        });
-      }
+      if (!p) return;
+      const guideTitle = document.getElementById('fg-title')?.value || p.guideTitle;
+      const guideWarning = document.getElementById('fg-warn')?.value || p.guideWarning;
+      const guideSteps = (p.guideSteps || []).map((gs, i) => ({
+        step: document.getElementById('fg-st-title-' + i)?.value || gs.step,
+        desc: document.getElementById('fg-st-desc-' + i)?.value || gs.desc,
+      }));
       closeModal();
-      showAdminToast(`✓ Panduan penggunaan & langkah-langkah "${p ? p.name : ''}" berhasil diperbarui.`);
+      await webfiksApi(`/webfiks/api/products/${prodId}/guide`, 'PUT', {
+        guide_title: guideTitle,
+        guide_warning: guideWarning,
+        guide_steps: guideSteps,
+      });
+    }
+
+    async function saveAddRekomRule() {
+      const title = document.getElementById('fr-title')?.value || 'GUNUNG SINDORO · 2H1M';
+      const gear = document.getElementById('fr-gear')?.value || '1x Eiger Stormhaven (4P)';
+      closeModal();
+      await webfiksApi('/webfiks/api/recommendations', 'POST', { title, gear });
+    }
+
+    async function deleteRekomRule(ruleId) {
+      await webfiksApi(`/webfiks/api/recommendations/${ruleId}`, 'DELETE', {});
     }
 
     function openAddRekomRuleModal() {
@@ -7072,9 +7189,29 @@
         </div>
         <div class="mt-6 flex justify-end gap-2">
           <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-canvas text-xs font-bold">Batal</button>
-          <button onclick="ADMIN_REKOM_RULES.unshift({id:Date.now(), title:document.getElementById('fr-title').value, gear:document.getElementById('fr-gear').value}); closeModal(); showAdminToast('✓ Aturan rekomendasi baru berhasil ditambahkan.')" class="px-5 py-2.5 rounded-xl bg-forest text-amber-300 font-mono text-xs font-bold">Simpan Aturan</button>
+          <button onclick="saveAddRekomRule()" class="px-5 py-2.5 rounded-xl bg-forest text-amber-300 font-mono text-xs font-bold">Simpan Aturan</button>
         </div>
       `;
+    }
+
+    async function saveAddUserModal() {
+      const name = document.getElementById('fu-name')?.value || 'Staf Baru';
+      const email = document.getElementById('fu-email')?.value || '';
+      const role = document.getElementById('fu-role')?.value || 'pelanggan';
+      closeModal();
+      await webfiksApi('/webfiks/api/users', 'POST', { name, email, role });
+    }
+
+    async function updateAdminUserRole(userId, role) {
+      await webfiksApi(`/webfiks/api/users/${userId}`, 'PATCH', { role });
+    }
+
+    async function toggleAdminUserActive(userId, active) {
+      await webfiksApi(`/webfiks/api/users/${userId}`, 'PATCH', { active });
+    }
+
+    async function deleteAdminUser(userId) {
+      await webfiksApi(`/webfiks/api/users/${userId}`, 'DELETE', {});
     }
 
     function openAddUserModal() {
@@ -7099,7 +7236,7 @@
         </div>
         <div class="mt-6 flex justify-end gap-2">
           <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-canvas text-xs font-bold">Batal</button>
-          <button onclick="ADMIN_USERS.push({id:Date.now(), name:document.getElementById('fu-name').value||'Staf Baru', email:document.getElementById('fu-email').value||'staf@gearora.id', role:document.getElementById('fu-role').value, active:true}); closeModal(); showAdminToast('✓ Akun pengguna baru berhasil ditambahkan.')" class="px-5 py-2.5 rounded-xl bg-forest text-amber-300 font-mono text-xs font-bold">Simpan Pengguna</button>
+          <button onclick="saveAddUserModal()" class="px-5 py-2.5 rounded-xl bg-forest text-amber-300 font-mono text-xs font-bold">Simpan Pengguna</button>
         </div>
       `;
     }
@@ -7182,26 +7319,19 @@
       `;
     }
 
-    function saveAdminPaymentRecord() {
+    async function saveAdminPaymentRecord() {
       const ordId = Number(document.getElementById('fpm-order').value);
       const ord = ADMIN_ORDERS.find(o => o.id === ordId) || ADMIN_ORDERS[0];
       const type = document.getElementById('fpm-type').value;
       const method = document.getElementById('fpm-method').value;
-      const amount = Number(document.getElementById('fpm-amount').value) || ord.dp50;
-      ADMIN_PAYMENTS.unshift({
-        id: Date.now(),
-        orderNo: ord.no,
-        cust: ord.cust,
-        totalRent: ord.total,
-        type,
-        amount,
-        method,
-        status: 'Lunas'
-      });
-      ord.payStatus = type + ' Lunas';
-      if (ord.status === 'Diajukan') ord.status = 'Dikonfirmasi';
+      const amount = Number(document.getElementById('fpm-amount').value) || (ord ? ord.dp50 : 50000);
       closeModal();
-      showAdminToast(`✓ Pembayaran ${type} sebesar ${formatRp(amount)} untuk ${ord.no} (${ord.cust}) berhasil dicatat!`);
+      await webfiksApi('/webfiks/api/payments', 'POST', {
+        order_id: ord ? ord.id : ordId,
+        type,
+        method,
+        amount,
+      });
     }
 
     // =========================================================================
@@ -7350,25 +7480,16 @@
       showAdminToast(`✓ File Laporan Eksekutif "${filename}" berhasil diunduh.`);
     }
 
-    function completeGudangReturnInspection(orderId) {
+    async function completeGudangReturnInspection(orderId) {
       const ord = ADMIN_ORDERS.find(o => o.id === orderId) || ADMIN_ORDERS[0];
       if (!ord) return;
       const noteEl = document.getElementById('gd-gudang-ret-note');
       if (noteEl) state.gudangReturnNote = noteEl.value;
-      ord.status = 'Dikembalikan';
-      const prod = PRODUCTS.find(p => p.id === ord.productId);
-      if (prod) {
-        prod.stock += ord.qty;
-        const sObj = (prod.sizeOptions || []).find(s => s.label === ord.sizeLabel);
-        if (sObj) sObj.stock += ord.qty;
-      }
-      STOK_LOG.unshift({
-        tag: `INSPEKSI GUDANG // +${ord.qty} UNIT`,
-        color: 'text-emerald-300',
-        time: 'Baru saja',
-        text: `Salman memeriksa pengembalian ${ord.no} (${ord.cust}): ${state.gudangReturnCond}. Catatan: ${state.gudangReturnNote}`
+      await webfiksApi(`/webfiks/api/orders/${ord.id}/return`, 'POST', {
+        stage: 'gudang',
+        cond_type: state.gudangReturnCond || 'Baik & Lengkap',
+        note: state.gudangReturnNote || '',
       });
-      showAdminToast(`✓ Inspeksi fisik ${ord.no} selesai! Status diubah ke "Dikembalikan" & stok +${ord.qty} unit dipulihkan ke stok_barang.`);
     }
 
     function renderGudangSubView() {
@@ -8570,11 +8691,100 @@
       renderViewport();
     }
 
+    const INITIAL_LIVE_DB_STATE = @js($liveDbState ?? null);
+
+    function showGlobalToast(msg, isError = false) {
+      if (!msg) return;
+      const el = document.getElementById('webfiks-toast');
+      if (!el) return;
+      el.textContent = String(msg).replace(/^[✓⚠️]\s*/, '');
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-full shadow-lg border text-xs font-medium transition-all ${isError ? 'bg-red-600 text-white border-red-400/40' : 'bg-forest text-[#F8F6EE] border-white/20'}`;
+      clearTimeout(window.__webfiksToastTimer);
+      window.__webfiksToastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2400);
+    }
+
+    function applyLiveDbState(live) {
+      if (!live) return;
+      if (Array.isArray(live.categories)) CATEGORIES.splice(0, CATEGORIES.length, ...live.categories);
+      if (Array.isArray(live.products)) PRODUCTS.splice(0, PRODUCTS.length, ...live.products);
+      if (Array.isArray(live.customers)) ADMIN_CUSTOMERS.splice(0, ADMIN_CUSTOMERS.length, ...live.customers);
+      if (Array.isArray(live.orders)) ADMIN_ORDERS.splice(0, ADMIN_ORDERS.length, ...live.orders);
+      if (Array.isArray(live.payments)) ADMIN_PAYMENTS.splice(0, ADMIN_PAYMENTS.length, ...live.payments);
+      if (Array.isArray(live.sales)) OWNER_SALES_DATA.splice(0, OWNER_SALES_DATA.length, ...live.sales);
+      if (Array.isArray(live.stockLogs)) STOK_LOG.splice(0, STOK_LOG.length, ...live.stockLogs);
+      if (Array.isArray(live.rekomRules)) ADMIN_REKOM_RULES.splice(0, ADMIN_REKOM_RULES.length, ...live.rekomRules);
+      if (Array.isArray(live.users)) ADMIN_USERS.splice(0, ADMIN_USERS.length, ...live.users);
+      if (live.currentProfile) state.currentProfile = live.currentProfile;
+      if (!state.selectedOrderId && ADMIN_ORDERS[0]) state.selectedOrderId = ADMIN_ORDERS[0].id;
+    }
+
+    async function refreshCsrfToken() {
+      try {
+        const resp = await fetch('/webfiks/api/state', {
+          method: 'GET',
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          credentials: 'same-origin',
+        });
+        const data = await resp.json();
+        if (data && data.csrfToken) {
+          const meta = document.querySelector('meta[name="csrf-token"]');
+          if (meta) meta.setAttribute('content', data.csrfToken);
+          return data.csrfToken;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function webfiksApi(url, method = 'POST', payload = null, silentToast = false, _retried = false) {
+      try {
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const opts = {
+          method,
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': csrf,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          credentials: 'same-origin',
+        };
+        if (payload && method !== 'GET') {
+          opts.body = JSON.stringify(payload);
+        }
+        const resp = await fetch(url, opts);
+        if (resp.status === 419 && !_retried) {
+          const fresh = await refreshCsrfToken();
+          if (fresh) {
+            return await webfiksApi(url, method, payload, silentToast, true);
+          }
+        }
+        const data = await resp.json();
+        if (data && data.state) {
+          applyLiveDbState(data.state);
+        }
+        if (!resp.ok || (data && data.ok === false)) {
+          if (!silentToast) showGlobalToast((data && data.message) || 'Permintaan belum dapat diproses.', true);
+          return data || { ok: false };
+        }
+        if (!silentToast && data && data.message) {
+          showGlobalToast(data.message, false);
+        }
+        renderAll();
+        return data;
+      } catch (err) {
+        if (!silentToast) showGlobalToast('Koneksi bermasalah, coba lagi.', true);
+        return { ok: false, message: String(err) };
+      }
+    }
+
     window.addEventListener('popstate', (evt) => {
       const st = evt.state || {};
       const mappedPage = st.page || URL_TO_PAGE[window.location.pathname] || 'beranda';
       goPage(mappedPage, { _fromPopState: true, currentProductId: st.currentProductId || state.currentProductId });
     });
+    applyLiveDbState(INITIAL_LIVE_DB_STATE);
     renderAll();
   </script>
 </body>
