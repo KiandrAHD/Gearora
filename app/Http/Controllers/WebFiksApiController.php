@@ -2,37 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\PaymentStatus;
-use App\Enums\ProductStatus;
-use App\Enums\ProductType;
-use App\Enums\RentalOrderStatus;
-use App\Enums\RoleName;
-use App\Enums\SalesOrderStatus;
-use App\Enums\StockMovementType;
-use App\Models\Category;
-use App\Models\Payment;
-use App\Models\Product;
-use App\Models\ProductImage;
-use App\Models\ProductVariant;
-use App\Models\RentalAssetAssignment;
-use App\Models\RentalOrder;
-use App\Models\RentalOrderItem;
-use App\Models\Role;
-use App\Models\SalesOrder;
-use App\Models\SalesOrderItem;
-use App\Models\SalesPayment;
-use App\Models\Setting;
-use App\Models\StockMovement;
-use App\Models\User;
 use App\Services\WebFiksDatabaseService;
 use Carbon\Carbon;
-use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
+/**
+ * Seluruh endpoint CRUD, autentikasi, pemesanan, dan pengembalian
+ * terhubung langsung ke 12 tabel ERD GEARORA.
+ */
 class WebFiksApiController extends Controller
 {
     public function __construct(private readonly WebFiksDatabaseService $db) {}
@@ -40,11 +21,12 @@ class WebFiksApiController extends Controller
     public function state(Request $request): JsonResponse
     {
         $this->db->ensureInitialized();
+        $user = $this->db->resolveUserFromSession($request, true);
 
         return response()->json([
             'ok' => true,
             'csrfToken' => csrf_token(),
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($user),
         ]);
     }
 
@@ -58,91 +40,98 @@ class WebFiksApiController extends Controller
         $qty = max(1, $request->integer('qty', 1));
         $startDate = $request->string('start_date', now()->toDateString())->toString();
         $endDate = $request->string('end_date', now()->addDays(2)->toDateString())->toString();
-        $methodLabel = $request->string('payment_method', 'Transfer BCA')->toString();
+        $methodLabel = $this->db->clip($request->string('payment_method', 'Transfer BCA')->toString(), 30);
 
         $customer = $this->resolveCurrentCustomer($request);
+        $idPelanggan = $this->db->ensurePelangganRowForUser((int) $customer->id_user);
 
-        return DB::transaction(function () use ($request, $txType, $productId, $sizeLabel, $qty, $startDate, $endDate, $methodLabel, $customer): JsonResponse {
-            $product = Product::query()->lockForUpdate()->findOrFail($productId);
-            $variant = ProductVariant::query()
-                ->where('product_id', $product->id)
-                ->where('name', $sizeLabel)
-                ->lockForUpdate()
-                ->first()
-                ?? ProductVariant::query()->where('product_id', $product->id)->lockForUpdate()->first();
+        return DB::transaction(function () use ($request, $txType, $productId, $sizeLabel, $qty, $startDate, $endDate, $methodLabel, $customer, $idPelanggan): JsonResponse {
+            $product = DB::table('produk')->where('id_produk', $productId)->lockForUpdate()->first();
+            if (! $product) {
+                return response()->json(['ok' => false, 'message' => 'Produk tidak ditemukan.'], 404);
+            }
 
-            if (! $variant) {
+            $spec = json_decode((string) $product->spesifikasi, true) ?: [];
+            $sizeOptions = $this->db->parseSizeOptions($product->opsi_ukuran, $spec['sizeOptions'] ?? null);
+            if (empty($sizeOptions)) {
                 return response()->json(['ok' => false, 'message' => 'Ukuran produk tidak tersedia.'], 422);
             }
 
-            if ($variant->stock_quantity < $qty) {
+            $targetIdx = null;
+            foreach ($sizeOptions as $idx => $so) {
+                if (strcasecmp($so['label'], $sizeLabel) === 0) {
+                    $targetIdx = $idx;
+                    break;
+                }
+            }
+            $targetIdx ??= 0;
+
+            $selectedLabel = $sizeOptions[$targetIdx]['label'];
+            $qtyBefore = (int) $sizeOptions[$targetIdx]['stock'];
+
+            if ($qtyBefore < $qty) {
                 return response()->json([
                     'ok' => false,
-                    'message' => "Stok ukuran {$variant->name} sisa {$variant->stock_quantity} unit.",
+                    'message' => "Stok ukuran {$selectedLabel} sisa {$qtyBefore} unit.",
                 ], 422);
             }
 
-            $qtyBefore = (int) $variant->stock_quantity;
-            $variant->stock_quantity = $qtyBefore - $qty;
-            $variant->save();
+            $sizeOptions[$targetIdx]['stock'] = $qtyBefore - $qty;
+            $newTotalStock = array_sum(array_column($sizeOptions, 'stock'));
+            $spec['sizeOptions'] = $sizeOptions;
 
             if ($txType === 'beli') {
-                $unitPrice = (int) round((float) ($product->sale_price ?: ($product->rental_price_per_day * 15)));
+                $unitPrice = (int) round((float) ($product->harga_jual ?: ($product->harga_sewa * 15)));
                 $totalSale = $unitPrice * $qty;
-                $nextNum = ((int) SalesOrder::query()->max('id')) + 20;
-                $code = 'SL-2026-'.str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
-                $itemSummary = "{$qty}x {$product->name} (Size {$variant->name})";
+                $nextNum = ((int) DB::table('pemesanan')->max('id_pemesanan')) + 20;
+                $code = $this->uniqueOrderCode('SL-2026-', $nextNum);
+                $itemSummary = "{$qty}x {$product->nama_produk} (Size {$selectedLabel})";
 
-                $salesOrder = SalesOrder::query()->create([
-                    'order_code' => $code,
-                    'customer_id' => $customer->id,
+                DB::table('produk')->where('id_produk', $product->id_produk)->update([
+                    'opsi_ukuran' => $this->db->formatSizeOptions($sizeOptions),
+                    'stok' => $newTotalStock,
+                    'spesifikasi' => json_encode($spec, JSON_UNESCAPED_UNICODE),
+                ]);
+
+                $idPemesanan = (int) DB::table('pemesanan')->insertGetId([
+                    'id_pelanggan' => $idPelanggan,
+                    'kode_pemesanan' => $code,
+                    'tanggal_pemesanan' => now()->format('Y-m-d H:i:s'),
+                    'jenis_pemesanan' => 'Beli',
+                    'tanggal_mulai_sewa' => null,
+                    'tanggal_akhir_sewa' => null,
+                    'uang_jaminan' => 0,
+                    'total_harga' => $totalSale,
+                    'status_pemesanan' => 'Selesai',
+                ]);
+
+                DB::table('detail_pemesanan')->insert([
+                    'id_pemesanan' => $idPemesanan,
+                    'id_produk' => $product->id_produk,
+                    'ukuran_dipilih' => $this->db->clip($selectedLabel, 30),
+                    'jumlah' => $qty,
+                    'harga_satuan' => $unitPrice,
                     'subtotal' => $totalSale,
-                    'discount_total' => 0,
-                    'total' => $totalSale,
-                    'payment_status' => PaymentStatus::Verified,
-                    'order_status' => SalesOrderStatus::Completed,
-                    'notes' => json_encode([
-                        'buyerLabel' => $customer->name,
-                        'dateLabel' => now()->format('d M Y'),
-                        'itemSummary' => $itemSummary,
-                        'brand' => $product->brand ?: 'GEARORA',
-                        'methodLabel' => $methodLabel,
-                        'statusLabel' => 'Lunas',
-                    ], JSON_UNESCAPED_UNICODE),
-                    'confirmed_at' => now(),
-                    'completed_at' => now(),
                 ]);
 
-                SalesOrderItem::query()->create([
-                    'sales_order_id' => $salesOrder->id,
-                    'product_id' => $product->id,
-                    'product_variant_id' => $variant->id,
-                    'product_name_snapshot' => $product->name,
-                    'variant_name_snapshot' => $variant->name,
-                    'sku_snapshot' => $variant->sku,
-                    'unit_price_snapshot' => $unitPrice,
-                    'quantity' => $qty,
-                    'line_total' => $totalSale,
+                DB::table('pembayaran')->insert([
+                    'id_pemesanan' => $idPemesanan,
+                    'id_user' => (int) $customer->id_user,
+                    'tanggal_pembayaran' => now()->format('Y-m-d H:i:s'),
+                    'jenis_pembayaran' => 'Pembelian Lunas',
+                    'metode_pembayaran' => $methodLabel,
+                    'jumlah_bayar' => $totalSale,
+                    'status_pembayaran' => 'Lunas',
                 ]);
 
-                SalesPayment::query()->create([
-                    'sales_order_id' => $salesOrder->id,
-                    'method' => $this->db->protoMethodToEnum($methodLabel)->value,
-                    'amount' => $totalSale,
-                    'status' => PaymentStatus::Verified->value,
-                    'reference' => 'SLPAY-'.strtoupper(Str::random(6)),
-                    'verified_at' => now(),
-                    'settled_at' => now(),
-                ]);
-
-                StockMovement::query()->create([
-                    'product_variant_id' => $variant->id,
-                    'type' => StockMovementType::Sale,
-                    'quantity_before' => $qtyBefore,
-                    'quantity_after' => $variant->stock_quantity,
-                    'status_after' => "-{$qty} TERJUAL",
-                    'reason' => "{$itemSummary} dibeli oleh {$customer->name} (#{$code}). Stok: {$qtyBefore} → {$variant->stock_quantity}.",
-                    'user_id' => $customer->id,
+                DB::table('stok_barang')->insert([
+                    'id_produk' => $product->id_produk,
+                    'id_user' => (int) $customer->id_user,
+                    'ukuran_terkait' => $this->db->clip($selectedLabel, 30),
+                    'jenis_perubahan' => 'TERJUAL',
+                    'jumlah_perubahan' => -$qty,
+                    'tanggal_perubahan' => now()->format('Y-m-d H:i:s'),
+                    'keterangan' => $this->db->clip("{$itemSummary} dibeli oleh {$customer->nama_lengkap} (#{$code}). Stok: {$qtyBefore} → {$sizeOptions[$targetIdx]['stock']}.", 255),
                 ]);
 
                 return response()->json([
@@ -150,7 +139,7 @@ class WebFiksApiController extends Controller
                     'txType' => 'beli',
                     'orderNo' => '#'.$code,
                     'message' => "Pembelian #{$code} berhasil.",
-                    'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                    'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
                 ]);
             }
 
@@ -161,176 +150,191 @@ class WebFiksApiController extends Controller
                 $d2 = $d1->copy()->addDays(1);
             }
             $days = max(1, (int) $d1->diffInDays($d2));
-            $dailyRate = (int) round((float) $product->rental_price_per_day);
+            $dailyRate = (int) round((float) $product->harga_sewa);
             $totalRent = $dailyRate * $qty * $days;
             $upfront50 = (int) round($totalRent * 0.5);
 
-            $nextSeq = ((int) RentalOrder::query()->max('id')) + 41;
-            $code = 'GR-2026-'.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
-            while (RentalOrder::query()->where('order_code', $code)->exists()) {
-                $nextSeq++;
-                $code = 'GR-2026-'.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
-            }
+            $nextSeq = ((int) DB::table('pemesanan')->max('id_pemesanan')) + 41;
+            $code = $this->uniqueOrderCode('GR-2026-', $nextSeq);
+            $itemSummary = "{$qty}x {$product->nama_produk} (Size {$selectedLabel})";
 
-            $itemSummary = "{$qty}x {$product->name} (Size {$variant->name})";
-
-            $spec = is_array($product->specifications) ? $product->specifications : [];
             $spec['rentedStock'] = ((int) ($spec['rentedStock'] ?? 0)) + $qty;
-            $product->specifications = $spec;
-            $product->save();
 
-            $rentalOrder = RentalOrder::query()->create([
-                'order_code' => $code,
-                'customer_id' => $customer->id,
-                'start_date' => $d1->toDateString(),
-                'end_date' => $d2->toDateString(),
-                'blocking_end_date' => $d2->toDateString(),
-                'duration_days' => $days,
+            DB::table('produk')->where('id_produk', $product->id_produk)->update([
+                'opsi_ukuran' => $this->db->formatSizeOptions($sizeOptions),
+                'stok' => $newTotalStock,
+                'spesifikasi' => json_encode($spec, JSON_UNESCAPED_UNICODE),
+            ]);
+
+            $idPemesanan = (int) DB::table('pemesanan')->insertGetId([
+                'id_pelanggan' => $idPelanggan,
+                'kode_pemesanan' => $code,
+                'tanggal_pemesanan' => now()->format('Y-m-d H:i:s'),
+                'jenis_pemesanan' => 'Sewa',
+                'tanggal_mulai_sewa' => $d1->toDateString(),
+                'tanggal_akhir_sewa' => $d2->toDateString(),
+                'uang_jaminan' => $upfront50,
+                'total_harga' => $totalRent,
+                'status_pemesanan' => 'Diajukan',
+            ]);
+
+            DB::table('detail_pemesanan')->insert([
+                'id_pemesanan' => $idPemesanan,
+                'id_produk' => $product->id_produk,
+                'ukuran_dipilih' => $this->db->clip($selectedLabel, 30),
+                'jumlah' => $qty,
+                'harga_satuan' => $dailyRate,
                 'subtotal' => $totalRent,
-                'deposit_total' => $upfront50,
-                'total' => $totalRent,
-                'order_status' => RentalOrderStatus::PendingPayment,
-                'notes' => json_encode([
-                    'itemsSummary' => $itemSummary,
-                    'payStatus' => 'Jaminan 50% Masuk',
-                    'paidAmount' => $upfront50,
-                    'dailyRate' => $dailyRate * $qty,
-                    'lateDays' => 0,
-                    'condFee' => 0,
-                    'stockRestored' => false,
-                    'protoStatus' => 'Diajukan',
-                ], JSON_UNESCAPED_UNICODE),
             ]);
 
-            RentalOrderItem::query()->create([
-                'rental_order_id' => $rentalOrder->id,
-                'product_id' => $product->id,
-                'product_variant_id' => $variant->id,
-                'product_name_snapshot' => $product->name,
-                'variant_name_snapshot' => $variant->name,
-                'rental_price_snapshot' => $dailyRate,
-                'quantity' => $qty,
-                'duration_days' => $days,
-                'line_total' => $totalRent,
+            DB::table('pembayaran')->insert([
+                'id_pemesanan' => $idPemesanan,
+                'id_user' => (int) $customer->id_user,
+                'tanggal_pembayaran' => now()->format('Y-m-d H:i:s'),
+                'jenis_pembayaran' => 'Jaminan Awal (50%)',
+                'metode_pembayaran' => $methodLabel,
+                'jumlah_bayar' => $upfront50,
+                'status_pembayaran' => 'Lunas',
             ]);
 
-            Payment::query()->create([
-                'rental_order_id' => $rentalOrder->id,
-                'method' => $this->db->protoMethodToEnum($methodLabel),
-                'amount' => $upfront50,
-                'rental_amount' => $upfront50,
-                'deposit_amount' => $upfront50,
-                'status' => PaymentStatus::Verified,
-                'reference' => 'PAY-'.strtoupper(Str::random(6)),
-                'customer_note' => json_encode([
-                    'typeLabel' => 'Jaminan Awal (50%)',
-                    'methodLabel' => $methodLabel,
-                    'statusLabel' => 'Lunas',
-                ], JSON_UNESCAPED_UNICODE),
-                'verified_at' => now(),
-                'settled_at' => now(),
-            ]);
-
-            StockMovement::query()->create([
-                'product_variant_id' => $variant->id,
-                'type' => StockMovementType::RentalOut,
-                'quantity_before' => $qtyBefore,
-                'quantity_after' => $variant->stock_quantity,
-                'status_after' => "-{$qty} DISEWA",
-                'reason' => "{$itemSummary} disewa oleh {$customer->name} (#{$code}). Stok: {$qtyBefore} → {$variant->stock_quantity}.",
-                'user_id' => $customer->id,
+            DB::table('stok_barang')->insert([
+                'id_produk' => $product->id_produk,
+                'id_user' => (int) $customer->id_user,
+                'ukuran_terkait' => $this->db->clip($selectedLabel, 30),
+                'jenis_perubahan' => 'DISEWA',
+                'jumlah_perubahan' => -$qty,
+                'tanggal_perubahan' => now()->format('Y-m-d H:i:s'),
+                'keterangan' => $this->db->clip("{$itemSummary} disewa oleh {$customer->nama_lengkap} (#{$code}). Stok: {$qtyBefore} → {$sizeOptions[$targetIdx]['stock']}.", 255),
             ]);
 
             return response()->json([
                 'ok' => true,
                 'txType' => 'sewa',
-                'orderId' => $rentalOrder->id,
+                'orderId' => $idPemesanan,
                 'orderNo' => '#'.$code,
                 'message' => "Pesanan #{$code} berhasil dibuat.",
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
             ]);
         });
     }
 
-    public function cancelOrder(Request $request, RentalOrder $order): JsonResponse
+    public function cancelOrder(Request $request, int $orderId): JsonResponse
     {
         $this->db->ensureInitialized();
 
-        return DB::transaction(function () use ($request, $order): JsonResponse {
-            $meta = json_decode((string) $order->notes, true) ?: [];
-            $this->restoreOrderStockIfNeeded($order, $meta, 'BATAL SEWA', 'dibatalkan oleh pelanggan');
+        return DB::transaction(function () use ($request, $orderId): JsonResponse {
+            $order = DB::table('pemesanan')->where('id_pemesanan', $orderId)->lockForUpdate()->first();
+            if (! $order) {
+                return response()->json(['ok' => false, 'message' => 'Pesanan tidak ditemukan.'], 404);
+            }
 
-            $meta['protoStatus'] = 'Dibatalkan';
-            $order->order_status = RentalOrderStatus::Cancelled;
-            $order->cancelled_at = now();
-            $order->cancellation_reason = 'Dibatalkan oleh pelanggan';
-            $order->notes = json_encode($meta, JSON_UNESCAPED_UNICODE);
-            $order->save();
+            $actor = $this->db->resolveUserFromSession($request, true);
+            $this->restoreOrderStockIfNeeded(
+                $order,
+                $actor ? (int) $actor->id_user : null,
+                'KEMBALI',
+                'dibatalkan oleh pelanggan',
+                0,
+                'Baik',
+                0,
+                0,
+            );
+
+            DB::table('pemesanan')->where('id_pemesanan', $orderId)->update([
+                'status_pemesanan' => 'Dibatalkan',
+            ]);
 
             return response()->json([
                 'ok' => true,
                 'message' => 'Pesanan berhasil dibatalkan.',
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                'state' => $this->db->buildLiveState($actor),
             ]);
         });
     }
 
-    public function updateOrderStatus(Request $request, RentalOrder $order): JsonResponse
+    public function updateOrderStatus(Request $request, int $orderId): JsonResponse
     {
         $this->db->ensureInitialized();
 
         $target = trim($request->string('status', '')->toString());
         $flow = ['Diajukan', 'Dikonfirmasi', 'Disiapkan', 'Disewa', 'Dikembalikan', 'Selesai'];
 
-        return DB::transaction(function () use ($request, $order, $target, $flow): JsonResponse {
-            $meta = json_decode((string) $order->notes, true) ?: [];
-            $currentProto = (string) ($meta['protoStatus'] ?? $this->db->enumOrderStatusToProto($order->order_status));
+        return DB::transaction(function () use ($request, $orderId, $target, $flow): JsonResponse {
+            $order = DB::table('pemesanan')
+                ->join('pelanggan', 'pemesanan.id_pelanggan', '=', 'pelanggan.id_pelanggan')
+                ->join('users', 'pelanggan.id_user', '=', 'users.id_user')
+                ->select(['pemesanan.*', 'users.nama_lengkap as customer_name'])
+                ->where('pemesanan.id_pemesanan', $orderId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $order) {
+                return response()->json(['ok' => false, 'message' => 'Pesanan tidak ditemukan.'], 404);
+            }
+
+            $actor = $this->db->resolveUserFromSession($request, true);
+            $actorId = $actor ? (int) $actor->id_user : null;
 
             if ($target === '') {
-                $idx = array_search($currentProto, $flow, true);
-                $target = ($idx !== false && $idx < count($flow) - 1) ? $flow[$idx + 1] : $currentProto;
+                $idx = array_search($order->status_pemesanan, $flow, true);
+                $target = ($idx !== false && $idx < count($flow) - 1) ? $flow[$idx + 1] : $order->status_pemesanan;
             }
 
             if (in_array($target, ['Dikembalikan', 'Selesai', 'Ditolak', 'Dibatalkan'], true)) {
-                $this->restoreOrderStockIfNeeded($order, $meta, '+STOK KEMBALI', "status diubah ke {$target}");
+                $this->restoreOrderStockIfNeeded(
+                    $order,
+                    $actorId,
+                    'KEMBALI',
+                    "status diubah ke {$target}",
+                    0,
+                    'Baik',
+                    0,
+                    0,
+                );
             } else {
-                $anyVariant = $order->items()->first()?->product_variant_id
-                    ? ProductVariant::query()->find($order->items()->first()?->product_variant_id)
-                    : ProductVariant::query()->first();
-                if ($anyVariant) {
-                    StockMovement::query()->create([
-                        'product_variant_id' => $anyVariant->id,
-                        'type' => StockMovementType::Adjustment,
-                        'quantity_before' => $anyVariant->stock_quantity,
-                        'quantity_after' => $anyVariant->stock_quantity,
-                        'status_after' => 'STATUS → '.strtoupper($target),
-                        'reason' => "Pesanan #{$order->order_code} ({$order->customer?->name}) diubah menjadi {$target}.",
+                $firstDet = DB::table('detail_pemesanan')->where('id_pemesanan', $orderId)->first();
+                if ($firstDet) {
+                    DB::table('stok_barang')->insert([
+                        'id_produk' => $firstDet->id_produk,
+                        'id_user' => $actorId,
+                        'ukuran_terkait' => $firstDet->ukuran_dipilih,
+                        'jenis_perubahan' => 'STATUS',
+                        'jumlah_perubahan' => 0,
+                        'tanggal_perubahan' => now()->format('Y-m-d H:i:s'),
+                        'keterangan' => $this->db->clip("Pesanan #{$order->kode_pemesanan} ({$order->customer_name}) diubah menjadi {$target}.", 255),
                     ]);
                 }
             }
 
-            $meta['protoStatus'] = $target;
             if ($target === 'Selesai') {
-                $meta['payStatus'] = 'Lunas 100%';
-                $meta['paidAmount'] = (int) round((float) $order->total);
+                $paid = (int) round((float) DB::table('pembayaran')->where('id_pemesanan', $orderId)->sum('jumlah_bayar'));
+                $remaining = max(0, (int) round((float) $order->total_harga) - $paid);
+                if ($remaining > 0) {
+                    DB::table('pembayaran')->insert([
+                        'id_pemesanan' => $orderId,
+                        'id_user' => $actorId,
+                        'tanggal_pembayaran' => now()->format('Y-m-d H:i:s'),
+                        'jenis_pembayaran' => 'Pelunasan Sisa (50%)',
+                        'metode_pembayaran' => 'Tunai di Basecamp',
+                        'jumlah_bayar' => $remaining,
+                        'status_pembayaran' => 'Lunas',
+                    ]);
+                }
             }
-            $order->order_status = $this->db->protoOrderStatusToEnum($target);
-            if (in_array($target, ['Ditolak', 'Dibatalkan'], true)) {
-                $order->cancelled_at = now();
-                $order->cancellation_reason = $target;
-            }
-            $order->notes = json_encode($meta, JSON_UNESCAPED_UNICODE);
-            $order->save();
+
+            DB::table('pemesanan')->where('id_pemesanan', $orderId)->update([
+                'status_pemesanan' => $this->db->clip($target, 20),
+            ]);
 
             return response()->json([
                 'ok' => true,
                 'message' => "Status pesanan diubah ke {$target}.",
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                'state' => $this->db->buildLiveState($actor),
             ]);
         });
     }
 
-    public function completeReturn(Request $request, RentalOrder $order): JsonResponse
+    public function completeReturn(Request $request, int $orderId): JsonResponse
     {
         $this->db->ensureInitialized();
 
@@ -340,58 +344,87 @@ class WebFiksApiController extends Controller
         $condFee = max(0, $request->integer('cond_fee', 0));
         $noteText = $request->string('note', '')->toString();
 
-        return DB::transaction(function () use ($request, $order, $stage, $lateDays, $condType, $condFee, $noteText): JsonResponse {
-            $meta = json_decode((string) $order->notes, true) ?: [];
-            $dailyRate = (int) ($meta['dailyRate'] ?? round((float) ($order->items()->first()?->rental_price_snapshot ?? 50000)));
+        return DB::transaction(function () use ($request, $orderId, $stage, $lateDays, $condType, $condFee, $noteText): JsonResponse {
+            $order = DB::table('pemesanan')->where('id_pemesanan', $orderId)->lockForUpdate()->first();
+            if (! $order) {
+                return response()->json(['ok' => false, 'message' => 'Pesanan tidak ditemukan.'], 404);
+            }
+
+            $actor = $this->db->resolveUserFromSession($request, true);
+            $actorId = $actor ? (int) $actor->id_user : null;
+
+            $firstDet = DB::table('detail_pemesanan')->where('id_pemesanan', $orderId)->first();
+            $dailyRate = (int) round((float) ($firstDet?->harga_satuan ?? 50000));
             $lateFee = $lateDays * $dailyRate;
             $totalPenalty = $lateFee + $condFee;
 
-            $tag = $stage === 'gudang' ? 'INSPEKSI GUDANG' : '+STOK KEMBALI';
+            $tag = $stage === 'gudang' ? 'SERVIS' : 'KEMBALI';
             $reasonSuffix = $stage === 'gudang'
                 ? "Inspeksi Gudang ({$condType}). {$noteText}"
                 : "Pengembalian selesai kondisi {$condType}.";
-            $this->restoreOrderStockIfNeeded($order, $meta, $tag, $reasonSuffix);
+
+            $this->restoreOrderStockIfNeeded(
+                $order,
+                $actorId,
+                $tag === 'SERVIS' && str_contains(strtolower($condType), 'baik') ? 'KEMBALI' : $tag,
+                $reasonSuffix,
+                $lateDays,
+                $condType,
+                $condFee,
+                $totalPenalty,
+            );
 
             if ($stage === 'gudang') {
-                $meta['protoStatus'] = 'Dikembalikan';
-                $meta['gudangNote'] = $noteText;
-                $meta['gudangCond'] = $condType;
-                $order->order_status = RentalOrderStatus::Returned;
+                DB::table('pemesanan')->where('id_pemesanan', $orderId)->update([
+                    'status_pemesanan' => 'Dikembalikan',
+                ]);
             } else {
-                $meta['protoStatus'] = 'Selesai';
-                $meta['payStatus'] = 'Lunas 100%';
-                $meta['paidAmount'] = (int) round((float) $order->total);
-                $meta['lateDays'] = $lateDays;
-                $meta['condFee'] = $condFee;
-                $order->order_status = RentalOrderStatus::Completed;
-
-                if ($totalPenalty > 0) {
-                    Payment::query()->create([
-                        'rental_order_id' => $order->id,
-                        'method' => $this->db->protoMethodToEnum('Tunai di Basecamp'),
-                        'amount' => $totalPenalty,
-                        'rental_amount' => $totalPenalty,
-                        'deposit_amount' => 0,
-                        'status' => PaymentStatus::Verified,
-                        'reference' => 'DENDA-'.strtoupper(Str::random(5)),
-                        'customer_note' => json_encode([
-                            'typeLabel' => "Denda ({$lateDays} Hr + {$condType})",
-                            'methodLabel' => 'Tunai di Basecamp',
-                            'statusLabel' => 'Lunas',
-                        ], JSON_UNESCAPED_UNICODE),
-                        'verified_at' => now(),
-                        'settled_at' => now(),
+                // Pastikan pengembalian tercatat/diperbarui dengan denda & hari terlambat terbaru
+                if ($firstDet) {
+                    DB::table('pengembalian')->where('id_detail', $firstDet->id_detail)->update([
+                        'hari_terlambat' => $lateDays,
+                        'kondisi_barang' => $this->db->clip($condType, 40),
+                        'biaya_kondisi' => $condFee,
+                        'denda' => $totalPenalty,
+                        'keterangan' => $this->db->clip($reasonSuffix, 255),
                     ]);
                 }
-            }
 
-            $order->notes = json_encode($meta, JSON_UNESCAPED_UNICODE);
-            $order->save();
+                $paid = (int) round((float) DB::table('pembayaran')->where('id_pemesanan', $orderId)->sum('jumlah_bayar'));
+                $remaining = max(0, (int) round((float) $order->total_harga) - $paid);
+                if ($remaining > 0) {
+                    DB::table('pembayaran')->insert([
+                        'id_pemesanan' => $orderId,
+                        'id_user' => $actorId,
+                        'tanggal_pembayaran' => now()->format('Y-m-d H:i:s'),
+                        'jenis_pembayaran' => 'Pelunasan Sisa (50%)',
+                        'metode_pembayaran' => 'Tunai di Basecamp',
+                        'jumlah_bayar' => $remaining,
+                        'status_pembayaran' => 'Lunas',
+                    ]);
+                }
+
+                if ($totalPenalty > 0) {
+                    DB::table('pembayaran')->insert([
+                        'id_pemesanan' => $orderId,
+                        'id_user' => $actorId,
+                        'tanggal_pembayaran' => now()->format('Y-m-d H:i:s'),
+                        'jenis_pembayaran' => $this->db->clip("Denda ({$lateDays} Hr + {$condType})", 30),
+                        'metode_pembayaran' => 'Tunai di Basecamp',
+                        'jumlah_bayar' => $totalPenalty,
+                        'status_pembayaran' => 'Lunas',
+                    ]);
+                }
+
+                DB::table('pemesanan')->where('id_pemesanan', $orderId)->update([
+                    'status_pemesanan' => 'Selesai',
+                ]);
+            }
 
             return response()->json([
                 'ok' => true,
                 'message' => 'Pengembalian berhasil dicatat.',
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                'state' => $this->db->buildLiveState($actor),
             ]);
         });
     }
@@ -412,275 +445,263 @@ class WebFiksApiController extends Controller
                 $sizeOptions = [['label' => 'All-Size', 'stock' => 4]];
             }
 
+            $normalizedSizes = [];
+            foreach (array_values($sizeOptions) as $so) {
+                $normalizedSizes[] = [
+                    'label' => trim((string) ($so['label'] ?? 'All-Size')) ?: 'All-Size',
+                    'stock' => max(0, (int) ($so['stock'] ?? 0)),
+                ];
+            }
+            $totalStock = array_sum(array_column($normalizedSizes, 'stock'));
             $category = $this->findCategoryByKeyOrName($categoryKey);
             $defaultImg = $this->defaultImageForCategory($categoryKey);
-            $slug = Str::slug($name).'-'.strtolower(Str::random(4));
-            $nextSerialNum = Product::query()->count() + 1;
+            $nextSerialNum = DB::table('produk')->count() + 1;
+            $actor = $this->db->resolveUserFromSession($request, true);
 
-            $product = Product::query()->create([
-                'category_id' => $category?->id,
-                'name' => $name,
-                'slug' => $slug,
-                'description' => $specs,
-                'brand' => $brand,
-                'type' => ProductType::Both,
-                'status' => ProductStatus::Active,
-                'specifications' => [
-                    'serial' => 'GR-EQ//NEW-'.str_pad((string) $nextSerialNum, 2, '0', STR_PAD_LEFT),
-                    'elevGrade' => '3.000M · EXPEDITION GRADE',
-                    'categoryKey' => $categoryKey,
-                    'condition' => 'Baik · Lulus Inspeksi Basecamp',
-                    'specs' => $specs,
-                    'hasSize' => true,
-                    'sizeLabel' => 'Pilih Opsi Size',
-                    'defaultSize' => (string) ($sizeOptions[0]['label'] ?? 'All-Size'),
-                    'rentedStock' => 0,
-                    'gallery' => [$defaultImg],
-                    'guideTitle' => 'Panduan Penggunaan & Perawatan '.$name,
-                    'guideTime' => '± 5 Menit Persiapan',
-                    'guideSteps' => [
-                        ['step' => '01 · Pemeriksaan Awal', 'desc' => 'Pastikan seluruh komponen lengkap sebelum digunakan di lapangan.'],
-                        ['step' => '02 · Pemasangan', 'desc' => 'Ikuti prosedur standar pemasangan sesuai spesifikasi produk.'],
-                    ],
-                    'guideWarning' => 'Bersihkan dan keringkan perlengkapan sebelum dikembalikan ke basecamp.',
-                ],
-                'requires_deposit' => true,
-                'deposit_amount' => round($rentPrice * 0.5),
-                'rental_price_per_day' => $rentPrice,
-                'sale_price' => $buyPrice,
-                'is_featured' => false,
-                'thumbnail_path' => $defaultImg,
+            $specMeta = [
+                'categoryKey' => $categoryKey,
+                'elevGrade' => '3.000M · EXPEDITION GRADE',
+                'specs' => $specs,
+                'hasSize' => true,
+                'sizeLabel' => 'Pilih Opsi Size',
+                'defaultSize' => (string) ($normalizedSizes[0]['label'] ?? 'All-Size'),
+                'rentedStock' => 0,
+                'gallery' => [$defaultImg],
+                'sizeOptions' => $normalizedSizes,
+            ];
+
+            $idProduk = (int) DB::table('produk')->insertGetId([
+                'id_kategori' => $category?->id_kategori,
+                'kode_seri' => 'GR-EQ//NEW-'.str_pad((string) $nextSerialNum, 2, '0', STR_PAD_LEFT),
+                'nama_produk' => $this->db->clip($name, 100),
+                'merek' => $this->db->clip($brand, 50),
+                'deskripsi' => $specs,
+                'spesifikasi' => json_encode($specMeta, JSON_UNESCAPED_UNICODE),
+                'opsi_ukuran' => $this->db->formatSizeOptions($normalizedSizes),
+                'harga_sewa' => $rentPrice,
+                'harga_jual' => $buyPrice,
+                'stok' => $totalStock,
+                'kondisi' => 'Baik · Lulus Inspeksi Basecamp',
+                'foto_produk' => $defaultImg,
+                'dapat_disewa' => true,
+                'dapat_dijual' => true,
             ]);
 
-            ProductImage::query()->create([
-                'product_id' => $product->id,
-                'path' => $defaultImg,
-                'alt' => $product->name,
-                'sort_order' => 0,
-                'is_primary' => true,
+            $defaultSteps = [
+                ['step' => '01 · Pemeriksaan Awal', 'desc' => 'Pastikan seluruh komponen lengkap sebelum digunakan di lapangan.'],
+                ['step' => '02 · Pemasangan', 'desc' => 'Ikuti prosedur standar pemasangan sesuai spesifikasi produk.'],
+            ];
+
+            DB::table('panduan_penggunaan')->insert([
+                'id_user' => $actor ? (int) $actor->id_user : null,
+                'id_kategori' => $category?->id_kategori,
+                'id_produk' => $idProduk,
+                'judul' => $this->db->clip('Panduan Penggunaan & Perawatan '.$name, 150),
+                'estimasi_waktu' => '± 5 Menit Persiapan',
+                'langkah_pemasangan' => json_encode($defaultSteps, JSON_UNESCAPED_UNICODE),
+                'catatan_perawatan' => 'Bersihkan dan keringkan perlengkapan sebelum dikembalikan ke basecamp.',
+                'url_media' => $defaultImg,
+                'tanggal_dibuat' => now()->format('Y-m-d H:i:s'),
             ]);
 
-            $firstVariant = null;
-            $totalStock = 0;
-            foreach (array_values($sizeOptions) as $idx => $so) {
-                $lbl = trim((string) ($so['label'] ?? 'All-Size')) ?: 'All-Size';
-                $stk = max(0, (int) ($so['stock'] ?? 0));
-                $totalStock += $stk;
-                $sku = substr(strtoupper('GR-'.$product->id.'-'.($idx + 1).'-'.Str::slug($lbl).'-'.Str::random(3)), 0, 90);
-                $v = ProductVariant::query()->create([
-                    'product_id' => $product->id,
-                    'name' => $lbl,
-                    'sku' => $sku,
-                    'attributes' => ['size' => $lbl],
-                    'rental_price_per_day' => $rentPrice,
-                    'sale_price' => $buyPrice,
-                    'stock_quantity' => $stk,
-                    'is_active' => true,
-                    'sort_order' => $idx,
-                ]);
-                $firstVariant ??= $v;
-            }
-
-            if ($firstVariant) {
-                StockMovement::query()->create([
-                    'product_variant_id' => $firstVariant->id,
-                    'type' => StockMovementType::Initial,
-                    'quantity_before' => 0,
-                    'quantity_after' => $totalStock,
-                    'status_after' => 'PRODUK BARU',
-                    'reason' => "Produk baru \"{$name}\" ({$brand}) ditambahkan dengan total stok {$totalStock} unit.",
-                ]);
-            }
+            DB::table('stok_barang')->insert([
+                'id_produk' => $idProduk,
+                'id_user' => $actor ? (int) $actor->id_user : null,
+                'ukuran_terkait' => $this->db->clip((string) ($normalizedSizes[0]['label'] ?? 'All-Size'), 30),
+                'jenis_perubahan' => 'PRODUK BARU',
+                'jumlah_perubahan' => $totalStock,
+                'tanggal_perubahan' => now()->format('Y-m-d H:i:s'),
+                'keterangan' => $this->db->clip("Produk baru \"{$name}\" ({$brand}) ditambahkan dengan total stok {$totalStock} unit.", 255),
+            ]);
 
             return response()->json([
                 'ok' => true,
-                'productId' => $product->id,
+                'productId' => $idProduk,
                 'message' => 'Produk baru ditambahkan.',
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                'state' => $this->db->buildLiveState($actor),
             ]);
         });
     }
 
-    public function updateProduct(Request $request, Product $product): JsonResponse
+    public function updateProduct(Request $request, int $productId): JsonResponse
     {
         $this->db->ensureInitialized();
 
-        return DB::transaction(function () use ($request, $product): JsonResponse {
-            $name = trim($request->string('name', $product->name)->toString()) ?: $product->name;
-            $brand = strtoupper(trim($request->string('brand', (string) $product->brand)->toString()) ?: 'GEARORA');
+        return DB::transaction(function () use ($request, $productId): JsonResponse {
+            $product = DB::table('produk')->where('id_produk', $productId)->lockForUpdate()->first();
+            if (! $product) {
+                return response()->json(['ok' => false, 'message' => 'Produk tidak ditemukan.'], 404);
+            }
+
+            $name = trim($request->string('name', $product->nama_produk)->toString()) ?: $product->nama_produk;
+            $brand = strtoupper(trim($request->string('brand', (string) $product->merek)->toString()) ?: 'GEARORA');
             $categoryKey = trim($request->string('category', 'Tenda')->toString()) ?: 'Tenda';
-            $rentPrice = max(1000, $request->integer('rent_price', (int) $product->rental_price_per_day));
-            $buyPrice = max(1000, $request->integer('buy_price', (int) $product->sale_price));
-            $specs = trim($request->string('specs', (string) $product->description)->toString());
+            $rentPrice = max(1000, $request->integer('rent_price', (int) round((float) $product->harga_sewa)));
+            $buyPrice = max(1000, $request->integer('buy_price', (int) round((float) $product->harga_jual)));
+            $specs = trim($request->string('specs', (string) $product->deskripsi)->toString());
             $sizeOptions = $request->input('size_options', []);
 
             $category = $this->findCategoryByKeyOrName($categoryKey);
-            $specArr = is_array($product->specifications) ? $product->specifications : [];
+            $specArr = json_decode((string) $product->spesifikasi, true) ?: [];
             $specArr['categoryKey'] = $categoryKey;
             $specArr['specs'] = $specs;
+
+            $normalizedSizes = $this->db->parseSizeOptions($product->opsi_ukuran, $specArr['sizeOptions'] ?? null);
             if (is_array($sizeOptions) && ! empty($sizeOptions)) {
-                $specArr['defaultSize'] = (string) ($sizeOptions[0]['label'] ?? 'All-Size');
+                $normalizedSizes = [];
+                foreach (array_values($sizeOptions) as $so) {
+                    $normalizedSizes[] = [
+                        'label' => trim((string) ($so['label'] ?? 'All-Size')) ?: 'All-Size',
+                        'stock' => max(0, (int) ($so['stock'] ?? 0)),
+                    ];
+                }
+                $specArr['defaultSize'] = $normalizedSizes[0]['label'];
+                $specArr['sizeOptions'] = $normalizedSizes;
             }
 
-            $product->update([
-                'category_id' => $category?->id ?? $product->category_id,
-                'name' => $name,
-                'description' => $specs,
-                'brand' => $brand,
-                'rental_price_per_day' => $rentPrice,
-                'deposit_amount' => round($rentPrice * 0.5),
-                'sale_price' => $buyPrice,
-                'specifications' => $specArr,
+            $totalStock = array_sum(array_column($normalizedSizes, 'stock'));
+            $actor = $this->db->resolveUserFromSession($request, true);
+
+            DB::table('produk')->where('id_produk', $productId)->update([
+                'id_kategori' => $category?->id_kategori ?? $product->id_kategori,
+                'nama_produk' => $this->db->clip($name, 100),
+                'merek' => $this->db->clip($brand, 50),
+                'deskripsi' => $specs,
+                'spesifikasi' => json_encode($specArr, JSON_UNESCAPED_UNICODE),
+                'opsi_ukuran' => $this->db->formatSizeOptions($normalizedSizes),
+                'harga_sewa' => $rentPrice,
+                'harga_jual' => $buyPrice,
+                'stok' => $totalStock,
             ]);
 
-            if (is_array($sizeOptions) && ! empty($sizeOptions)) {
-                $existingVariants = $product->variants()->get();
-                $keptIds = [];
-                foreach (array_values($sizeOptions) as $idx => $so) {
-                    $lbl = trim((string) ($so['label'] ?? 'All-Size')) ?: 'All-Size';
-                    $stk = max(0, (int) ($so['stock'] ?? 0));
-                    $match = $existingVariants->firstWhere('name', $lbl) ?? ($existingVariants[$idx] ?? null);
-
-                    if ($match && ! in_array($match->id, $keptIds, true)) {
-                        $match->update([
-                            'name' => $lbl,
-                            'attributes' => ['size' => $lbl],
-                            'rental_price_per_day' => $rentPrice,
-                            'sale_price' => $buyPrice,
-                            'stock_quantity' => $stk,
-                            'sort_order' => $idx,
-                        ]);
-                        $keptIds[] = $match->id;
-                    } else {
-                        $sku = substr(strtoupper('GR-'.$product->id.'-'.($idx + 1).'-'.Str::slug($lbl).'-'.Str::random(3)), 0, 90);
-                        $created = ProductVariant::query()->create([
-                            'product_id' => $product->id,
-                            'name' => $lbl,
-                            'sku' => $sku,
-                            'attributes' => ['size' => $lbl],
-                            'rental_price_per_day' => $rentPrice,
-                            'sale_price' => $buyPrice,
-                            'stock_quantity' => $stk,
-                            'is_active' => true,
-                            'sort_order' => $idx,
-                        ]);
-                        $keptIds[] = $created->id;
-                    }
-                }
-
-                $toDelete = $product->variants()->whereNotIn('id', $keptIds)->get();
-                foreach ($toDelete as $delVar) {
-                    $assetIds = $delVar->rentalAssets()->pluck('id');
-                    if ($assetIds->isNotEmpty()) {
-                        RentalAssetAssignment::query()->whereIn('rental_asset_id', $assetIds)->delete();
-                    }
-                    $delVar->delete();
-                }
-
-                $firstVar = $product->variants()->first();
-                if ($firstVar) {
-                    StockMovement::query()->create([
-                        'product_variant_id' => $firstVar->id,
-                        'type' => StockMovementType::Adjustment,
-                        'quantity_before' => $firstVar->stock_quantity,
-                        'quantity_after' => $firstVar->stock_quantity,
-                        'status_after' => 'EDIT PRODUK',
-                        'reason' => "Data produk & opsi size \"{$name}\" diperbarui oleh Admin.",
-                    ]);
-                }
-            }
+            DB::table('stok_barang')->insert([
+                'id_produk' => $productId,
+                'id_user' => $actor ? (int) $actor->id_user : null,
+                'ukuran_terkait' => $this->db->clip((string) ($normalizedSizes[0]['label'] ?? 'All-Size'), 30),
+                'jenis_perubahan' => 'EDIT PRODUK',
+                'jumlah_perubahan' => $totalStock,
+                'tanggal_perubahan' => now()->format('Y-m-d H:i:s'),
+                'keterangan' => $this->db->clip("Data produk & opsi size \"{$name}\" diperbarui oleh Admin.", 255),
+            ]);
 
             return response()->json([
                 'ok' => true,
                 'message' => 'Perubahan produk disimpan.',
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                'state' => $this->db->buildLiveState($actor),
             ]);
         });
     }
 
-    public function destroyProduct(Request $request, Product $product): JsonResponse
+    public function destroyProduct(Request $request, int $productId): JsonResponse
     {
         $this->db->ensureInitialized();
 
-        return DB::transaction(function () use ($request, $product): JsonResponse {
-            $variantIds = $product->variants()->pluck('id');
-            if ($variantIds->isNotEmpty()) {
-                $assetIds = DB::table('rental_assets')->whereIn('product_variant_id', $variantIds)->pluck('id');
-                if ($assetIds->isNotEmpty()) {
-                    RentalAssetAssignment::query()->whereIn('rental_asset_id', $assetIds)->delete();
-                }
-            }
-
-            $product->delete();
+        return DB::transaction(function () use ($request, $productId): JsonResponse {
+            DB::table('produk')->where('id_produk', $productId)->delete();
 
             return response()->json([
                 'ok' => true,
                 'message' => 'Produk dihapus.',
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
             ]);
         });
     }
 
-    public function updateStock(Request $request, Product $product): JsonResponse
+    public function updateStock(Request $request, int $productId): JsonResponse
     {
         $this->db->ensureInitialized();
 
-        return DB::transaction(function () use ($request, $product): JsonResponse {
+        return DB::transaction(function () use ($request, $productId): JsonResponse {
+            $product = DB::table('produk')->where('id_produk', $productId)->lockForUpdate()->first();
+            if (! $product) {
+                return response()->json(['ok' => false, 'message' => 'Produk tidak ditemukan.'], 404);
+            }
+
             $condition = trim($request->string('condition', 'Baik · Lulus Inspeksi Lengkap')->toString());
             $stocks = $request->input('stocks', []);
+            $specArr = json_decode((string) $product->spesifikasi, true) ?: [];
+            $sizeOptions = $this->db->parseSizeOptions($product->opsi_ukuran, $specArr['sizeOptions'] ?? null);
+            $actor = $this->db->resolveUserFromSession($request, true);
 
-            $specArr = is_array($product->specifications) ? $product->specifications : [];
-            $specArr['condition'] = $condition;
-            $product->specifications = $specArr;
-            $product->save();
-
-            $variants = $product->variants()->get()->values();
-            $summaryParts = [];
-            foreach ($variants as $idx => $variant) {
-                $before = (int) $variant->stock_quantity;
+            foreach ($sizeOptions as $idx => $so) {
+                $before = (int) $so['stock'];
                 $after = isset($stocks[$idx]) ? max(0, (int) $stocks[$idx]) : $before;
-                $variant->stock_quantity = $after;
-                $variant->save();
-                $summaryParts[] = "{$variant->name} ({$after})";
+                $sizeOptions[$idx]['stock'] = $after;
 
                 if ($idx === 0 || $before !== $after) {
-                    StockMovement::query()->create([
-                        'product_variant_id' => $variant->id,
-                        'type' => StockMovementType::Adjustment,
-                        'quantity_before' => $before,
-                        'quantity_after' => $after,
-                        'status_after' => 'UPDATE STOK // '.strtoupper((string) $product->brand),
-                        'reason' => "{$product->name} Size {$variant->name}: {$before} → {$after} unit · Kondisi: {$condition}.",
+                    DB::table('stok_barang')->insert([
+                        'id_produk' => $productId,
+                        'id_user' => $actor ? (int) $actor->id_user : null,
+                        'ukuran_terkait' => $this->db->clip($so['label'], 30),
+                        'jenis_perubahan' => 'PENYESUAIAN',
+                        'jumlah_perubahan' => $after - $before,
+                        'tanggal_perubahan' => now()->format('Y-m-d H:i:s'),
+                        'keterangan' => $this->db->clip("{$product->nama_produk} Size {$so['label']}: {$before} → {$after} unit · Kondisi: {$condition}.", 255),
                     ]);
                 }
             }
 
+            $specArr['sizeOptions'] = $sizeOptions;
+            $totalStock = array_sum(array_column($sizeOptions, 'stock'));
+
+            DB::table('produk')->where('id_produk', $productId)->update([
+                'kondisi' => $this->db->clip($condition, 50),
+                'opsi_ukuran' => $this->db->formatSizeOptions($sizeOptions),
+                'stok' => $totalStock,
+                'spesifikasi' => json_encode($specArr, JSON_UNESCAPED_UNICODE),
+            ]);
+
             return response()->json([
                 'ok' => true,
                 'message' => 'Stok & kondisi diperbarui.',
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+                'state' => $this->db->buildLiveState($actor),
             ]);
         });
     }
 
-    public function updateGuide(Request $request, Product $product): JsonResponse
+    public function updateGuide(Request $request, int $productId): JsonResponse
     {
         $this->db->ensureInitialized();
 
-        $specArr = is_array($product->specifications) ? $product->specifications : [];
-        $specArr['guideTitle'] = trim($request->string('guide_title', (string) ($specArr['guideTitle'] ?? ''))->toString());
-        $specArr['guideWarning'] = trim($request->string('guide_warning', (string) ($specArr['guideWarning'] ?? ''))->toString());
-        $steps = $request->input('guide_steps');
-        if (is_array($steps) && ! empty($steps)) {
-            $specArr['guideSteps'] = array_values($steps);
+        $product = DB::table('produk')->where('id_produk', $productId)->first();
+        if (! $product) {
+            return response()->json(['ok' => false, 'message' => 'Produk tidak ditemukan.'], 404);
         }
-        $product->specifications = $specArr;
-        $product->save();
+
+        $existing = DB::table('panduan_penggunaan')->where('id_produk', $productId)->first();
+        $title = trim($request->string('guide_title', $existing?->judul ?? ('Panduan '.$product->nama_produk))->toString());
+        $warning = trim($request->string('guide_warning', $existing?->catatan_perawatan ?? '')->toString());
+        $steps = $request->input('guide_steps');
+        $stepsJson = is_array($steps) && ! empty($steps)
+            ? json_encode(array_values($steps), JSON_UNESCAPED_UNICODE)
+            : ($existing?->langkah_pemasangan ?? '[]');
+
+        $actor = $this->db->resolveUserFromSession($request, true);
+
+        if ($existing) {
+            DB::table('panduan_penggunaan')->where('id_panduan', $existing->id_panduan)->update([
+                'judul' => $this->db->clip($title, 150),
+                'langkah_pemasangan' => $stepsJson,
+                'catatan_perawatan' => $warning,
+            ]);
+        } else {
+            DB::table('panduan_penggunaan')->insert([
+                'id_user' => $actor ? (int) $actor->id_user : null,
+                'id_kategori' => $product->id_kategori,
+                'id_produk' => $productId,
+                'judul' => $this->db->clip($title, 150),
+                'estimasi_waktu' => '± 5 Menit Persiapan',
+                'langkah_pemasangan' => $stepsJson,
+                'catatan_perawatan' => $warning,
+                'url_media' => $product->foto_produk,
+                'tanggal_dibuat' => now()->format('Y-m-d H:i:s'),
+            ]);
+        }
 
         return response()->json([
             'ok' => true,
             'message' => 'Panduan berhasil diperbarui.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($actor),
         ]);
     }
 
@@ -689,82 +710,54 @@ class WebFiksApiController extends Controller
         $this->db->ensureInitialized();
 
         $name = trim($request->string('name', 'Kategori Baru')->toString()) ?: 'Kategori Baru';
-        $code = trim($request->string('code', 'GR-CAT//NEW')->toString()) ?: 'GR-CAT//NEW';
-        $tag = trim($request->string('tag', 'EXPEDITION')->toString()) ?: 'EXPEDITION';
         $desc = trim($request->string('desc', 'Perlengkapan ekspedisi outdoor terkurasi.')->toString());
 
-        $slug = Str::slug($name).'-'.strtolower(Str::random(3));
-        $cat = Category::query()->create([
-            'name' => $name,
-            'slug' => $slug,
-            'description' => $desc,
-            'icon' => 'mountain',
-            'image_path' => '/images/products/tenda/1-tenda-1.jpg',
-            'is_active' => true,
-            'sort_order' => Category::query()->count() + 1,
+        DB::table('kategori_produk')->insert([
+            'nama_kategori' => $this->db->clip($name, 50),
+            'deskripsi' => $this->db->clip($desc, 100),
         ]);
-
-        $catMeta = json_decode((string) Setting::get('webfiks_category_meta', '{}'), true) ?: [];
-        $catMeta[(string) $cat->id] = [
-            'catKey' => $name,
-            'code' => $code,
-            'elev' => 'ALL-TERRAIN',
-            'tag' => $tag,
-        ];
-        Setting::put('webfiks_category_meta', json_encode($catMeta, JSON_UNESCAPED_UNICODE), 'webfiks');
 
         return response()->json([
             'ok' => true,
             'message' => 'Kategori ditambahkan.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
         ]);
     }
 
-    public function updateCategory(Request $request, Category $category): JsonResponse
+    public function updateCategory(Request $request, int $categoryId): JsonResponse
     {
         $this->db->ensureInitialized();
 
-        $name = trim($request->string('name', $category->name)->toString()) ?: $category->name;
-        $code = trim($request->string('code', 'GR-CAT//01')->toString());
-        $tag = trim($request->string('tag', 'OUTDOOR GEAR')->toString());
-        $desc = trim($request->string('desc', (string) $category->description)->toString());
+        $category = DB::table('kategori_produk')->where('id_kategori', $categoryId)->first();
+        if (! $category) {
+            return response()->json(['ok' => false, 'message' => 'Kategori tidak ditemukan.'], 404);
+        }
 
-        $category->update([
-            'name' => $name,
-            'description' => $desc,
+        $name = trim($request->string('name', $category->nama_kategori)->toString()) ?: $category->nama_kategori;
+        $desc = trim($request->string('desc', (string) $category->deskripsi)->toString());
+
+        DB::table('kategori_produk')->where('id_kategori', $categoryId)->update([
+            'nama_kategori' => $this->db->clip($name, 50),
+            'deskripsi' => $this->db->clip($desc, 100),
         ]);
-
-        $catMeta = json_decode((string) Setting::get('webfiks_category_meta', '{}'), true) ?: [];
-        $existing = $catMeta[(string) $category->id] ?? [];
-        $catMeta[(string) $category->id] = [
-            'catKey' => $existing['catKey'] ?? $name,
-            'code' => $code,
-            'elev' => $existing['elev'] ?? 'ALL-TERRAIN',
-            'tag' => $tag,
-        ];
-        Setting::put('webfiks_category_meta', json_encode($catMeta, JSON_UNESCAPED_UNICODE), 'webfiks');
 
         return response()->json([
             'ok' => true,
             'message' => 'Kategori diperbarui.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
         ]);
     }
 
-    public function destroyCategory(Request $request, Category $category): JsonResponse
+    public function destroyCategory(Request $request, int $categoryId): JsonResponse
     {
         $this->db->ensureInitialized();
 
-        $catMeta = json_decode((string) Setting::get('webfiks_category_meta', '{}'), true) ?: [];
-        unset($catMeta[(string) $category->id]);
-        Setting::put('webfiks_category_meta', json_encode($catMeta, JSON_UNESCAPED_UNICODE), 'webfiks');
-
-        $category->delete();
+        DB::table('kategori_produk')->where('id_kategori', $categoryId)->delete();
 
         return response()->json([
             'ok' => true,
             'message' => 'Kategori dihapus.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
         ]);
     }
 
@@ -772,42 +765,37 @@ class WebFiksApiController extends Controller
     {
         $this->db->ensureInitialized();
 
-        $order = RentalOrder::query()->findOrFail($request->integer('order_id'));
-        $type = trim($request->string('type', 'Jaminan Awal (50%)')->toString());
-        $method = trim($request->string('method', 'QRIS')->toString());
-        $amount = max(1000, $request->integer('amount', (int) round((float) $order->deposit_total)));
+        $orderId = $request->integer('order_id');
+        $order = DB::table('pemesanan')->where('id_pemesanan', $orderId)->first();
+        if (! $order) {
+            return response()->json(['ok' => false, 'message' => 'Pesanan tidak ditemukan.'], 404);
+        }
 
-        Payment::query()->create([
-            'rental_order_id' => $order->id,
-            'method' => $this->db->protoMethodToEnum($method),
-            'amount' => $amount,
-            'rental_amount' => $amount,
-            'deposit_amount' => str_contains($type, 'Jaminan') ? $amount : 0,
-            'status' => PaymentStatus::Verified,
-            'reference' => 'PAY-'.strtoupper(Str::random(6)),
-            'customer_note' => json_encode([
-                'typeLabel' => $type,
-                'methodLabel' => $method,
-                'statusLabel' => 'Lunas',
-            ], JSON_UNESCAPED_UNICODE),
-            'verified_at' => now(),
-            'settled_at' => now(),
+        $type = $this->db->clip($request->string('type', 'Jaminan Awal (50%)')->toString(), 30);
+        $method = $this->db->clip($request->string('method', 'QRIS')->toString(), 30);
+        $amount = max(1000, $request->integer('amount', (int) round((float) $order->uang_jaminan)));
+        $actor = $this->db->resolveUserFromSession($request, true);
+
+        DB::table('pembayaran')->insert([
+            'id_pemesanan' => $orderId,
+            'id_user' => $actor ? (int) $actor->id_user : null,
+            'tanggal_pembayaran' => now()->format('Y-m-d H:i:s'),
+            'jenis_pembayaran' => $type,
+            'metode_pembayaran' => $method,
+            'jumlah_bayar' => $amount,
+            'status_pembayaran' => 'Lunas',
         ]);
 
-        $meta = json_decode((string) $order->notes, true) ?: [];
-        $meta['payStatus'] = $type.' Lunas';
-        $meta['paidAmount'] = ((int) ($meta['paidAmount'] ?? 0)) + $amount;
-        if (($meta['protoStatus'] ?? 'Diajukan') === 'Diajukan') {
-            $meta['protoStatus'] = 'Dikonfirmasi';
-            $order->order_status = RentalOrderStatus::Confirmed;
+        if ($order->status_pemesanan === 'Diajukan') {
+            DB::table('pemesanan')->where('id_pemesanan', $orderId)->update([
+                'status_pemesanan' => 'Dikonfirmasi',
+            ]);
         }
-        $order->notes = json_encode($meta, JSON_UNESCAPED_UNICODE);
-        $order->save();
 
         return response()->json([
             'ok' => true,
             'message' => 'Pembayaran berhasil dicatat.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($actor),
         ]);
     }
 
@@ -815,18 +803,27 @@ class WebFiksApiController extends Controller
     {
         $this->db->ensureInitialized();
 
-        $rules = json_decode((string) Setting::get('webfiks_rekom_rules', '[]'), true) ?: [];
-        array_unshift($rules, [
-            'id' => (int) round(microtime(true) * 1000),
-            'title' => trim($request->string('title', 'GUNUNG BARU · 2H1M')->toString()),
-            'gear' => trim($request->string('gear', '1x Eiger Stormhaven (4P)')->toString()),
+        $title = trim($request->string('title', 'GUNUNG BARU · 2H1M')->toString());
+        $gear = trim($request->string('gear', '1x Eiger Stormhaven (4P)')->toString());
+        $actor = $this->db->resolveUserFromSession($request, true);
+
+        $idAturan = (int) DB::table('aturan_rekomendasi')->insertGetId([
+            'id_user' => $actor ? (int) $actor->id_user : null,
+            'nama_paket' => $this->db->clip($title, 100),
+            'tujuan_kegiatan' => $this->db->clip($gear, 100),
+            'jenis_aktivitas' => 'Pendakian Gunung',
+            'durasi_min' => 2,
+            'durasi_max' => 3,
+            'peserta_min' => 1,
+            'peserta_max' => 4,
         ]);
-        Setting::put('webfiks_rekom_rules', json_encode($rules, JSON_UNESCAPED_UNICODE), 'webfiks');
+
+        $this->db->seedDetailRekomendasiFromGearText($idAturan, $gear, false);
 
         return response()->json([
             'ok' => true,
             'message' => 'Aturan rekomendasi ditambahkan.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($actor),
         ]);
     }
 
@@ -834,98 +831,99 @@ class WebFiksApiController extends Controller
     {
         $this->db->ensureInitialized();
 
-        $rules = json_decode((string) Setting::get('webfiks_rekom_rules', '[]'), true) ?: [];
-        $rules = array_values(array_filter($rules, fn (array $r) => (int) ($r['id'] ?? 0) !== $ruleId));
-        Setting::put('webfiks_rekom_rules', json_encode($rules, JSON_UNESCAPED_UNICODE), 'webfiks');
+        DB::table('aturan_rekomendasi')->where('id_aturan', $ruleId)->delete();
 
         return response()->json([
             'ok' => true,
             'message' => 'Aturan rekomendasi dihapus.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
         ]);
     }
 
     public function storeUser(Request $request): JsonResponse
     {
         $this->db->ensureInitialized();
-        if (Role::query()->count() === 0) {
-            app(RolePermissionSeeder::class)->run();
-        }
 
         $name = trim($request->string('name', 'Staf Baru')->toString()) ?: 'Staf Baru';
         $email = strtolower(trim($request->string('email', '')->toString()));
         if ($email === '') {
             $email = Str::slug($name, '.').'.'.strtolower(Str::random(3)).'@gearora.id';
         }
-        if (User::query()->where('email', $email)->exists()) {
+        if (DB::table('users')->where('email', $email)->exists()) {
             return response()->json(['ok' => false, 'message' => 'Email sudah terdaftar.'], 422);
         }
 
-        $protoRole = $request->string('role', 'pelanggan')->toString();
-        $roleEnum = $this->db->protoRoleToEnum($protoRole);
-
-        $user = User::query()->create([
-            'name' => $name,
-            'email' => $email,
-            'phone' => '0812-0000-9999',
-            'address' => 'Basecamp GEARORA Purwokerto',
-            'password' => 'password123',
-            'is_active' => true,
+        $role = $this->db->normalizeRole($request->string('role', 'pelanggan')->toString());
+        $idUser = (int) DB::table('users')->insertGetId([
+            'username' => $this->db->uniqueUsername($email, $name),
+            'password' => Hash::make('password123'),
+            'nama_lengkap' => $this->db->clip($name, 100),
+            'email' => $this->db->clip($email, 100),
+            'no_hp' => '0812-0000-9999',
+            'role' => $role,
+            'status_aktif' => true,
         ]);
-        $user->roles()->sync([Role::query()->where('name', $roleEnum->value)->value('id')]);
+
+        if ($role === 'pelanggan') {
+            $this->db->ensurePelangganRowForUser($idUser);
+        }
 
         return response()->json([
             'ok' => true,
             'message' => 'Pengguna baru ditambahkan.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
         ]);
     }
 
-    public function updateUser(Request $request, User $user): JsonResponse
+    public function updateUser(Request $request, int $userId): JsonResponse
     {
         $this->db->ensureInitialized();
 
+        $user = DB::table('users')->where('id_user', $userId)->first();
+        if (! $user) {
+            return response()->json(['ok' => false, 'message' => 'Pengguna tidak ditemukan.'], 404);
+        }
+
+        $updates = [];
         if ($request->has('role')) {
-            $roleEnum = $this->db->protoRoleToEnum($request->string('role')->toString());
-            $roleId = Role::query()->where('name', $roleEnum->value)->value('id');
-            if ($roleId) {
-                $user->roles()->sync([$roleId]);
+            $role = $this->db->normalizeRole($request->string('role')->toString());
+            $updates['role'] = $role;
+            if ($role === 'pelanggan') {
+                $this->db->ensurePelangganRowForUser($userId);
             }
         }
         if ($request->has('active')) {
-            $user->is_active = $request->boolean('active');
-            $user->save();
+            $updates['status_aktif'] = $request->boolean('active');
+        }
+        if (! empty($updates)) {
+            DB::table('users')->where('id_user', $userId)->update($updates);
         }
 
         return response()->json([
             'ok' => true,
             'message' => 'Data pengguna diperbarui.',
-            'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
+            'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
         ]);
     }
 
-    public function destroyUser(Request $request, User $user): JsonResponse
+    public function destroyUser(Request $request, int $userId): JsonResponse
     {
         $this->db->ensureInitialized();
 
-        return DB::transaction(function () use ($request, $user): JsonResponse {
-            $user->rentalOrders()->delete();
-            $user->delete();
-
-            return response()->json([
-                'ok' => true,
-                'message' => 'Pengguna dihapus.',
-                'state' => $this->db->buildLiveState($this->resolveCurrentUser($request)),
-            ]);
+        DB::transaction(function () use ($userId): void {
+            DB::table('users')->where('id_user', $userId)->delete();
         });
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Pengguna dihapus.',
+            'state' => $this->db->buildLiveState($this->db->resolveUserFromSession($request, true)),
+        ]);
     }
 
     public function register(Request $request): JsonResponse
     {
         $this->db->ensureInitialized();
-        if (Role::query()->count() === 0) {
-            app(RolePermissionSeeder::class)->run();
-        }
 
         $name = trim($request->string('name')->toString());
         $email = strtolower(trim($request->string('email')->toString()));
@@ -936,22 +934,33 @@ class WebFiksApiController extends Controller
         if ($name === '' || $email === '') {
             return response()->json(['ok' => false, 'message' => 'Nama lengkap dan email wajib diisi.'], 422);
         }
-        if (User::query()->where('email', $email)->exists()) {
+        if (DB::table('users')->where('email', $email)->exists()) {
             return response()->json(['ok' => false, 'message' => 'Email sudah terdaftar.'], 422);
         }
 
-        $user = User::query()->create([
-            'name' => $name,
-            'email' => $email,
-            'phone' => $phone,
-            'address' => $address,
-            'password' => $password,
-            'is_active' => true,
-        ]);
-        $user->assignRole(RoleName::Customer);
+        $idUser = DB::transaction(function () use ($name, $email, $phone, $address, $password): int {
+            $uid = (int) DB::table('users')->insertGetId([
+                'username' => $this->db->uniqueUsername($email, $name),
+                'password' => Hash::make($password),
+                'nama_lengkap' => $this->db->clip($name, 100),
+                'email' => $this->db->clip($email, 100),
+                'no_hp' => $this->db->clip($phone, 20),
+                'role' => 'pelanggan',
+                'status_aktif' => true,
+            ]);
 
-        $request->session()->put('webfiks_user_id', $user->id);
+            DB::table('pelanggan')->insert([
+                'id_user' => $uid,
+                'alamat' => $address,
+                'status_verifikasi' => 'Terdaftar',
+            ]);
+
+            return $uid;
+        });
+
+        $request->session()->put('webfiks_user_id', $idUser);
         $request->session()->put('gearora_proto_role', 'customer');
+        $user = DB::table('users')->where('id_user', $idUser)->first();
 
         return response()->json([
             'ok' => true,
@@ -970,34 +979,28 @@ class WebFiksApiController extends Controller
         $mode = $request->string('mode', 'password')->toString();
 
         if ($identifier === 'admin') {
-            $user = User::query()->where('email', 'kiandra@gearora.id')->first();
+            $user = DB::table('users')->where('username', 'admin')->first()
+                ?? DB::table('users')->where('email', 'kiandra@gearora.id')->first();
         } else {
-            $user = User::query()->where('email', $identifier)->first()
-                ?? User::query()->whereRaw('LOWER(name) = ?', [$identifier])->first();
+            $user = DB::table('users')->where('email', $identifier)->first()
+                ?? DB::table('users')->whereRaw('LOWER(username) = ?', [$identifier])->first()
+                ?? DB::table('users')->whereRaw('LOWER(nama_lengkap) = ?', [$identifier])->first();
         }
 
         if (! $user) {
             return response()->json(['ok' => false, 'message' => 'Akun belum terdaftar. Periksa email atau daftar terlebih dahulu.'], 422);
         }
 
-        if (! $user->is_active) {
+        if (! (bool) $user->status_aktif) {
             return response()->json(['ok' => false, 'message' => 'Akun ini sedang dinonaktifkan.'], 422);
         }
 
-        if ($mode === 'password' && ! Hash::check($password, $user->password)) {
+        if ($mode === 'password' && ! Hash::check($password, (string) $user->password)) {
             return response()->json(['ok' => false, 'message' => 'Email atau kata sandi salah.'], 422);
         }
 
-        $protoRole = $this->db->userToProtoRole($user);
-        $uiRole = match ($protoRole) {
-            'admin' => 'admin',
-            'petugas_gudang' => 'gudang',
-            'pemilik_usaha' => 'owner',
-            default => 'customer',
-        };
-
-        $user->forceFill(['last_login_at' => now()])->save();
-        $request->session()->put('webfiks_user_id', $user->id);
+        $uiRole = $this->db->uiRoleFor((string) $user->role);
+        $request->session()->put('webfiks_user_id', (int) $user->id_user);
         $request->session()->put('gearora_proto_role', $uiRole);
 
         return response()->json([
@@ -1019,124 +1022,163 @@ class WebFiksApiController extends Controller
         $this->db->ensureInitialized();
 
         $user = $this->resolveCurrentCustomer($request);
-        $name = trim($request->string('name', $user->name)->toString()) ?: $user->name;
+        $idUser = (int) $user->id_user;
+
+        $name = trim($request->string('name', $user->nama_lengkap)->toString()) ?: $user->nama_lengkap;
         $email = strtolower(trim($request->string('email', $user->email)->toString())) ?: $user->email;
-        $phone = trim($request->string('phone', (string) $user->phone)->toString());
-        $address = trim($request->string('address', (string) $user->address)->toString());
+        $phone = trim($request->string('phone', (string) $user->no_hp)->toString());
+        $address = trim($request->string('address', 'Purwokerto, Banyumas')->toString());
         $newPass = trim($request->string('new_password')->toString());
 
-        $emailConflict = User::query()->where('email', $email)->where('id', '!=', $user->id)->exists();
+        $emailConflict = DB::table('users')->where('email', $email)->where('id_user', '!=', $idUser)->exists();
         if ($emailConflict) {
             return response()->json(['ok' => false, 'message' => 'Email sudah digunakan akun lain.'], 422);
         }
 
-        $user->name = $name;
-        $user->email = $email;
-        $user->phone = $phone;
-        $user->address = $address;
+        $updates = [
+            'nama_lengkap' => $this->db->clip($name, 100),
+            'email' => $this->db->clip($email, 100),
+            'no_hp' => $this->db->clip($phone, 20),
+        ];
         if ($newPass !== '' && strlen($newPass) >= 6) {
-            $user->password = $newPass;
+            $updates['password'] = Hash::make($newPass);
         }
-        $user->save();
+
+        DB::table('users')->where('id_user', $idUser)->update($updates);
+        $idPel = $this->db->ensurePelangganRowForUser($idUser);
+        DB::table('pelanggan')->where('id_pelanggan', $idPel)->update(['alamat' => $address]);
+
+        $freshUser = DB::table('users')->where('id_user', $idUser)->first();
 
         return response()->json([
             'ok' => true,
             'message' => 'Profil berhasil diperbarui.',
-            'state' => $this->db->buildLiveState($user),
+            'state' => $this->db->buildLiveState($freshUser),
         ]);
     }
 
-    /**
-     * @param  array<string, mixed>  $meta
-     */
-    private function restoreOrderStockIfNeeded(RentalOrder $order, array &$meta, string $tag, string $reasonNote): void
-    {
-        if (! empty($meta['stockRestored'])) {
+    private function restoreOrderStockIfNeeded(
+        object $order,
+        ?int $actorUserId,
+        string $tag,
+        string $reasonNote,
+        int $lateDays,
+        string $condType,
+        int $condFee,
+        int $totalPenalty,
+    ): void {
+        $details = DB::table('detail_pemesanan')->where('id_pemesanan', $order->id_pemesanan)->get();
+        if ($details->isEmpty()) {
             return;
         }
 
-        $order->loadMissing('items.product');
-        foreach ($order->items as $item) {
-            $variant = $item->product_variant_id
-                ? ProductVariant::query()->lockForUpdate()->find($item->product_variant_id)
-                : ($item->product_id ? ProductVariant::query()->where('product_id', $item->product_id)->lockForUpdate()->first() : null);
+        $detailIds = $details->pluck('id_detail')->all();
+        if (DB::table('pengembalian')->whereIn('id_detail', $detailIds)->exists()) {
+            return;
+        }
 
-            if ($variant) {
-                $before = (int) $variant->stock_quantity;
-                $variant->stock_quantity = $before + (int) $item->quantity;
-                $variant->save();
-
-                if ($item->product) {
-                    $spec = is_array($item->product->specifications) ? $item->product->specifications : [];
-                    $spec['rentedStock'] = max(0, ((int) ($spec['rentedStock'] ?? 0)) - (int) $item->quantity);
-                    $item->product->specifications = $spec;
-                    $item->product->save();
-                }
-
-                StockMovement::query()->create([
-                    'product_variant_id' => $variant->id,
-                    'type' => StockMovementType::RentalReturn,
-                    'quantity_before' => $before,
-                    'quantity_after' => $variant->stock_quantity,
-                    'status_after' => $tag,
-                    'reason' => "+{$item->quantity}x {$item->product_name_snapshot} (Size {$variant->name}) dari #{$order->order_code}: {$reasonNote}. Stok: {$before} → {$variant->stock_quantity}.",
-                ]);
+        foreach ($details as $item) {
+            $product = DB::table('produk')->where('id_produk', $item->id_produk)->lockForUpdate()->first();
+            if (! $product) {
+                continue;
             }
-        }
 
-        $meta['stockRestored'] = true;
+            $spec = json_decode((string) $product->spesifikasi, true) ?: [];
+            $sizeOptions = $this->db->parseSizeOptions($product->opsi_ukuran, $spec['sizeOptions'] ?? null);
+            $targetIdx = 0;
+            foreach ($sizeOptions as $idx => $so) {
+                if (strcasecmp($so['label'], (string) $item->ukuran_dipilih) === 0) {
+                    $targetIdx = $idx;
+                    break;
+                }
+            }
+
+            $qty = max(1, (int) $item->jumlah);
+            $before = (int) ($sizeOptions[$targetIdx]['stock'] ?? 0);
+            $sizeOptions[$targetIdx]['stock'] = $before + $qty;
+            $sizeName = $sizeOptions[$targetIdx]['label'] ?? ($item->ukuran_dipilih ?: 'All-Size');
+            $spec['sizeOptions'] = $sizeOptions;
+            $spec['rentedStock'] = max(0, ((int) ($spec['rentedStock'] ?? 0)) - $qty);
+            $totalStock = array_sum(array_column($sizeOptions, 'stock'));
+
+            DB::table('produk')->where('id_produk', $product->id_produk)->update([
+                'opsi_ukuran' => $this->db->formatSizeOptions($sizeOptions),
+                'stok' => $totalStock,
+                'spesifikasi' => json_encode($spec, JSON_UNESCAPED_UNICODE),
+            ]);
+
+            DB::table('stok_barang')->insert([
+                'id_produk' => $product->id_produk,
+                'id_user' => $actorUserId,
+                'ukuran_terkait' => $this->db->clip($sizeName, 30),
+                'jenis_perubahan' => $this->db->clip($tag, 20),
+                'jumlah_perubahan' => $qty,
+                'tanggal_perubahan' => now()->format('Y-m-d H:i:s'),
+                'keterangan' => $this->db->clip("+{$qty}x {$product->nama_produk} (Size {$sizeName}) dari #{$order->kode_pemesanan}: {$reasonNote}. Stok: {$before} → {$sizeOptions[$targetIdx]['stock']}.", 255),
+            ]);
+
+            DB::table('pengembalian')->insert([
+                'id_detail' => $item->id_detail,
+                'id_user' => $actorUserId,
+                'tanggal_pengembalian' => now()->format('Y-m-d H:i:s'),
+                'hari_terlambat' => $lateDays,
+                'kondisi_barang' => $this->db->clip($condType, 40),
+                'biaya_kondisi' => $condFee,
+                'denda' => $totalPenalty,
+                'keterangan' => $this->db->clip($reasonNote, 255),
+            ]);
+        }
     }
 
-    private function resolveCurrentUser(Request $request): ?User
+    private function resolveCurrentCustomer(Request $request): object
     {
-        if ($request->user()) {
-            return $request->user();
-        }
-
-        $sessionUserId = $request->session()->get('webfiks_user_id');
-        if ($sessionUserId) {
-            return User::query()->find($sessionUserId);
-        }
-
-        return User::query()->where('email', '541251139@student.smktelkom-pwt.sch.id')->first();
-    }
-
-    private function resolveCurrentCustomer(Request $request): User
-    {
-        $user = $this->resolveCurrentUser($request);
+        $user = $this->db->resolveUserFromSession($request, true);
         if ($user) {
             return $user;
         }
 
-        return User::query()->where('email', '541251139@student.smktelkom-pwt.sch.id')->first()
-            ?? User::query()->firstOrCreate(
-                ['email' => '541251139@student.smktelkom-pwt.sch.id'],
-                [
-                    'name' => 'Heikmatiar Rabbaniy',
-                    'phone' => '0812-3456-7890',
-                    'address' => 'Jl. DI Panjaitan, Purwokerto Selatan',
-                    'password' => 'password123',
-                    'is_active' => true,
-                ],
-            );
+        $idUser = (int) DB::table('users')->insertGetId([
+            'username' => 'heikmatiar',
+            'password' => Hash::make('password123'),
+            'nama_lengkap' => 'Heikmatiar Rabbaniy',
+            'email' => '541251139@student.smktelkom-pwt.sch.id',
+            'no_hp' => '0812-3456-7890',
+            'role' => 'pelanggan',
+            'status_aktif' => true,
+        ]);
+        $this->db->ensurePelangganRowForUser($idUser);
+
+        return DB::table('users')->where('id_user', $idUser)->first();
     }
 
-    private function findCategoryByKeyOrName(string $categoryKey): ?Category
+    private function findCategoryByKeyOrName(string $categoryKey): ?object
     {
-        $catMeta = json_decode((string) Setting::get('webfiks_category_meta', '{}'), true) ?: [];
-        foreach ($catMeta as $catId => $meta) {
-            if (strcasecmp((string) ($meta['catKey'] ?? ''), $categoryKey) === 0) {
-                $found = Category::query()->find((int) $catId);
-                if ($found) {
-                    return $found;
-                }
-            }
+        $mapByKey = [
+            'Tenda' => 'Tenda & Shelter',
+            'Carrier' => 'Tas & Carrier',
+            'Sleeping Bag' => 'Sleeping Bag & Matras',
+            'Jaket' => 'Jaket & Apparel',
+            'Sepatu' => 'Sepatu & Trail Run',
+            'Masak & Lampu' => 'Kompor & Penerangan',
+            'Trekking & Aksesori' => 'Trekking Pole & Aksesori',
+        ];
+        $mappedName = $mapByKey[$categoryKey] ?? $categoryKey;
+
+        return DB::table('kategori_produk')->where('nama_kategori', $mappedName)->first()
+            ?? DB::table('kategori_produk')->where('nama_kategori', 'like', '%'.$categoryKey.'%')->first()
+            ?? DB::table('kategori_produk')->first();
+    }
+
+    private function uniqueOrderCode(string $prefix, int $startSeq): string
+    {
+        $seq = $startSeq;
+        $code = $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        while (DB::table('pemesanan')->where('kode_pemesanan', $code)->exists()) {
+            $seq++;
+            $code = $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
         }
 
-        return Category::query()
-            ->where('name', 'like', '%'.$categoryKey.'%')
-            ->orWhere('slug', Str::slug($categoryKey))
-            ->first() ?? Category::query()->first();
+        return $this->db->clip($code, 20);
     }
 
     private function defaultImageForCategory(string $categoryKey): string

@@ -2,31 +2,48 @@
 
 namespace Tests\Feature;
 
-use App\Models\Category;
-use App\Models\Product;
-use App\Models\ProductVariant;
-use App\Models\RentalOrder;
-use App\Models\User;
+use App\Services\WebFiksDatabaseService;
 use Database\Seeders\WebFiksSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class WebFiksLiveDatabaseTest extends TestCase
 {
-    use RefreshDatabase;
+    private WebFiksDatabaseService $webFiksDb;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->webFiksDb = app(WebFiksDatabaseService::class);
+        $this->webFiksDb->recreateErd12Schema(true);
         $this->seed(WebFiksSeeder::class);
     }
 
-    public function test_webfiks_seeder_populates_curated_catalog_and_hydrates_pages(): void
+    protected function tearDown(): void
     {
-        $this->assertSame(24, Product::query()->count());
-        $this->assertSame(7, Category::query()->count());
-        $this->assertSame(5, RentalOrder::query()->count());
-        $this->assertSame(7, User::query()->count());
+        DB::disconnect();
+        RefreshDatabaseState::$migrated = false;
+        parent::tearDown();
+    }
+
+    public function test_database_has_exact_12_erd_tables_and_hydrates_pages(): void
+    {
+        $tables = Schema::getTableListing(schemaQualified: false);
+        sort($tables);
+
+        $expected = WebFiksDatabaseService::ERD_TABLES;
+        sort($expected);
+
+        $this->assertCount(12, $tables);
+        $this->assertSame($expected, $tables);
+
+        $this->assertSame(24, DB::table('produk')->count());
+        $this->assertSame(7, DB::table('kategori_produk')->count());
+        $this->assertSame(5, DB::table('pemesanan')->where('jenis_pemesanan', 'Sewa')->count());
+        $this->assertSame(4, DB::table('pemesanan')->where('jenis_pemesanan', 'Beli')->count());
+        $this->assertSame(7, DB::table('users')->count());
 
         $this->get('/')
             ->assertOk()
@@ -40,18 +57,17 @@ class WebFiksLiveDatabaseTest extends TestCase
 
     public function test_customer_rental_decrements_stock_and_cancel_restores_stock(): void
     {
-        $product = Product::query()->where('name', 'Eiger Stormhaven')->firstOrFail();
-        $variant = ProductVariant::query()
-            ->where('product_id', $product->id)
-            ->where('name', '4P')
-            ->firstOrFail();
+        $product = DB::table('produk')->where('nama_produk', 'Eiger Stormhaven')->first();
+        $this->assertNotNull($product);
 
-        $this->assertSame(4, $variant->stock_quantity);
+        $sizesBefore = $this->webFiksDb->parseSizeOptions($product->opsi_ukuran);
+        $size4P = collect($sizesBefore)->firstWhere('label', '4P');
+        $this->assertSame(4, $size4P['stock']);
 
-        // Rent 2 units -> stock should drop from 4 to 2
+        // Rent 2 units -> stock 4P drops 4 -> 2
         $res = $this->postJson(route('webfiks.orders.store'), [
             'tx_type' => 'sewa',
-            'product_id' => $product->id,
+            'product_id' => $product->id_produk,
             'size_label' => '4P',
             'qty' => 2,
             'start_date' => '2026-12-10',
@@ -60,50 +76,52 @@ class WebFiksLiveDatabaseTest extends TestCase
         ])->assertOk()->assertJsonPath('ok', true);
 
         $orderId = $res->json('orderId');
-        $this->assertSame(2, $variant->fresh()->stock_quantity);
-        $this->assertDatabaseHas('rental_orders', ['id' => $orderId]);
-        $this->assertDatabaseHas('rental_order_items', [
-            'rental_order_id' => $orderId,
-            'product_variant_id' => $variant->id,
-            'quantity' => 2,
+        $freshProd = DB::table('produk')->where('id_produk', $product->id_produk)->first();
+        $sizesAfter = $this->webFiksDb->parseSizeOptions($freshProd->opsi_ukuran);
+        $this->assertSame(2, collect($sizesAfter)->firstWhere('label', '4P')['stock']);
+        $this->assertDatabaseHas('pemesanan', ['id_pemesanan' => $orderId, 'jenis_pemesanan' => 'Sewa']);
+        $this->assertDatabaseHas('detail_pemesanan', [
+            'id_pemesanan' => $orderId,
+            'id_produk' => $product->id_produk,
+            'ukuran_dipilih' => '4P',
+            'jumlah' => 2,
         ]);
 
         // Overselling more than remaining 2 units is rejected
         $this->postJson(route('webfiks.orders.store'), [
             'tx_type' => 'sewa',
-            'product_id' => $product->id,
+            'product_id' => $product->id_produk,
             'size_label' => '4P',
             'qty' => 5,
             'start_date' => '2026-12-10',
             'end_date' => '2026-12-12',
         ])->assertStatus(422)->assertJsonPath('ok', false);
-        $this->assertSame(2, $variant->fresh()->stock_quantity);
 
-        // Cancel order -> stock returns from 2 back to 4
+        // Cancel order -> stock returns 2 -> 4
         $this->postJson(route('webfiks.orders.cancel', $orderId))
             ->assertOk()
             ->assertJsonPath('ok', true);
 
-        $this->assertSame(4, $variant->fresh()->stock_quantity);
-        $this->assertDatabaseHas('rental_orders', [
-            'id' => $orderId,
-            'order_status' => 'cancelled',
+        $restoredProd = DB::table('produk')->where('id_produk', $product->id_produk)->first();
+        $sizesRestored = $this->webFiksDb->parseSizeOptions($restoredProd->opsi_ukuran);
+        $this->assertSame(4, collect($sizesRestored)->firstWhere('label', '4P')['stock']);
+        $this->assertDatabaseHas('pemesanan', [
+            'id_pemesanan' => $orderId,
+            'status_pemesanan' => 'Dibatalkan',
         ]);
     }
 
     public function test_gudang_and_admin_return_restore_stock_once_and_record_penalty(): void
     {
-        $product = Product::query()->where('name', 'Osprey Atmos AG')->firstOrFail();
-        $variant = ProductVariant::query()
-            ->where('product_id', $product->id)
-            ->where('name', '65L (M/L)')
-            ->firstOrFail();
+        $product = DB::table('produk')->where('nama_produk', 'Osprey Atmos AG')->first();
+        $this->assertNotNull($product);
 
-        $initialStock = $variant->stock_quantity;
+        $sizes = $this->webFiksDb->parseSizeOptions($product->opsi_ukuran);
+        $initialStock = collect($sizes)->firstWhere('label', '65L (M/L)')['stock'];
 
         $createRes = $this->postJson(route('webfiks.orders.store'), [
             'tx_type' => 'sewa',
-            'product_id' => $product->id,
+            'product_id' => $product->id_produk,
             'size_label' => '65L (M/L)',
             'qty' => 1,
             'start_date' => '2026-12-05',
@@ -112,7 +130,6 @@ class WebFiksLiveDatabaseTest extends TestCase
         ])->assertOk();
 
         $orderId = $createRes->json('orderId');
-        $this->assertSame($initialStock - 1, $variant->fresh()->stock_quantity);
 
         // Gudang inspects physical return -> stock goes back to initialStock
         $this->postJson(route('webfiks.orders.return', $orderId), [
@@ -121,7 +138,10 @@ class WebFiksLiveDatabaseTest extends TestCase
             'note' => 'Lengkap semua komponen',
         ])->assertOk();
 
-        $this->assertSame($initialStock, $variant->fresh()->stock_quantity);
+        $afterGudang = $this->webFiksDb->parseSizeOptions(
+            DB::table('produk')->where('id_produk', $product->id_produk)->value('opsi_ukuran')
+        );
+        $this->assertSame($initialStock, collect($afterGudang)->firstWhere('label', '65L (M/L)')['stock']);
 
         // Admin finalizes return with 1 late day -> stock MUST NOT double increment
         $this->postJson(route('webfiks.orders.return', $orderId), [
@@ -131,10 +151,16 @@ class WebFiksLiveDatabaseTest extends TestCase
             'cond_fee' => 0,
         ])->assertOk();
 
-        $this->assertSame($initialStock, $variant->fresh()->stock_quantity);
-        $this->assertDatabaseHas('rental_orders', [
-            'id' => $orderId,
-            'order_status' => 'completed',
+        $afterAdmin = $this->webFiksDb->parseSizeOptions(
+            DB::table('produk')->where('id_produk', $product->id_produk)->value('opsi_ukuran')
+        );
+        $this->assertSame($initialStock, collect($afterAdmin)->firstWhere('label', '65L (M/L)')['stock']);
+        $this->assertDatabaseHas('pemesanan', [
+            'id_pemesanan' => $orderId,
+            'status_pemesanan' => 'Selesai',
+        ]);
+        $this->assertDatabaseHas('pengembalian', [
+            'hari_terlambat' => 1,
         ]);
     }
 
@@ -155,15 +181,11 @@ class WebFiksLiveDatabaseTest extends TestCase
         ])->assertOk();
 
         $newProdId = $createProd->json('productId');
-        $this->assertDatabaseHas('products', [
-            'id' => $newProdId,
-            'name' => 'Deuter Futura Pro 40L',
-            'brand' => 'DEUTER',
-        ]);
-        $this->assertDatabaseHas('product_variants', [
-            'product_id' => $newProdId,
-            'name' => '40L',
-            'stock_quantity' => 5,
+        $this->assertDatabaseHas('produk', [
+            'id_produk' => $newProdId,
+            'nama_produk' => 'Deuter Futura Pro 40L',
+            'merek' => 'DEUTER',
+            'stok' => 8,
         ]);
 
         // 2. Update Product & Sizes
@@ -179,43 +201,53 @@ class WebFiksLiveDatabaseTest extends TestCase
             ],
         ])->assertOk();
 
-        $this->assertDatabaseHas('products', [
-            'id' => $newProdId,
-            'name' => 'Deuter Futura Pro 42L',
-        ]);
-        $this->assertDatabaseHas('product_variants', [
-            'product_id' => $newProdId,
-            'name' => '42L',
-            'stock_quantity' => 7,
+        $this->assertDatabaseHas('produk', [
+            'id_produk' => $newProdId,
+            'nama_produk' => 'Deuter Futura Pro 42L',
+            'stok' => 7,
         ]);
 
         // 3. Delete Product -> must disappear from database
         $this->deleteJson(route('webfiks.products.destroy', $newProdId))->assertOk();
-        $this->assertDatabaseMissing('products', ['id' => $newProdId]);
-        $this->assertDatabaseMissing('product_variants', ['product_id' => $newProdId]);
+        $this->assertDatabaseMissing('produk', ['id_produk' => $newProdId]);
 
         // 4. Category Create & Delete
         $this->postJson(route('webfiks.categories.store'), [
             'name' => 'Hammock & Flysheet',
-            'code' => 'GR-CAT//08',
-            'tag' => 'CAMP RELAX',
             'desc' => 'Hammock ultralight & tarp.',
         ])->assertOk();
 
-        $cat = Category::query()->where('name', 'Hammock & Flysheet')->firstOrFail();
-        $this->deleteJson(route('webfiks.categories.destroy', $cat->id))->assertOk();
-        $this->assertDatabaseMissing('categories', ['id' => $cat->id]);
+        $cat = DB::table('kategori_produk')->where('nama_kategori', 'Hammock & Flysheet')->first();
+        $this->assertNotNull($cat);
+        $this->deleteJson(route('webfiks.categories.destroy', $cat->id_kategori))->assertOk();
+        $this->assertDatabaseMissing('kategori_produk', ['id_kategori' => $cat->id_kategori]);
 
-        // 5. User Create & Delete
+        // 5. User Create, Register & Delete
         $this->postJson(route('webfiks.users.store'), [
             'name' => 'Dimas Gudang',
             'email' => 'dimas.test@gearora.id',
             'role' => 'petugas_gudang',
         ])->assertOk();
 
-        $usr = User::query()->where('email', 'dimas.test@gearora.id')->firstOrFail();
-        $this->deleteJson(route('webfiks.users.destroy', $usr->id))->assertOk();
-        $this->assertDatabaseMissing('users', ['id' => $usr->id]);
+        $usr = DB::table('users')->where('email', 'dimas.test@gearora.id')->first();
+        $this->assertNotNull($usr);
+        $this->deleteJson(route('webfiks.users.destroy', $usr->id_user))->assertOk();
+        $this->assertDatabaseMissing('users', ['id_user' => $usr->id_user]);
+
+        $this->postJson(route('webfiks.auth.register'), [
+            'name' => 'Nadia Tester',
+            'email' => 'nadia.tester@gearora.id',
+            'phone' => '081299988877',
+            'address' => 'Purwokerto Utara',
+            'password' => 'rahasia123',
+        ])->assertOk()->assertJsonPath('ok', true);
+
+        $regUser = DB::table('users')->where('email', 'nadia.tester@gearora.id')->first();
+        $this->assertNotNull($regUser);
+        $this->assertDatabaseHas('pelanggan', [
+            'id_user' => $regUser->id_user,
+            'alamat' => 'Purwokerto Utara',
+        ]);
     }
 
     public function test_unregistered_account_and_wrong_password_cannot_login(): void

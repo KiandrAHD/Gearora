@@ -2,41 +2,97 @@
 
 namespace App\Services;
 
-use App\Enums\PaymentMethod;
-use App\Enums\PaymentStatus;
-use App\Enums\ProductStatus;
-use App\Enums\ProductType;
-use App\Enums\RentalOrderStatus;
-use App\Enums\RoleName;
-use App\Enums\SalesOrderStatus;
-use App\Enums\StockMovementType;
-use App\Models\Category;
-use App\Models\Payment;
-use App\Models\Product;
-use App\Models\ProductImage;
-use App\Models\ProductVariant;
-use App\Models\RentalOrder;
-use App\Models\RentalOrderItem;
-use App\Models\Role;
-use App\Models\SalesOrder;
-use App\Models\SalesOrderItem;
-use App\Models\SalesPayment;
-use App\Models\Setting;
-use App\Models\StockMovement;
-use App\Models\User;
 use Carbon\Carbon;
-use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
+/**
+ * Mengelola seluruh koneksi database GEARORA agar 1:1 dengan 12 entitas pada ERD.
+ */
 class WebFiksDatabaseService
 {
+    /** @var array<int, string> */
+    public const ERD_TABLES = [
+        'users',
+        'pelanggan',
+        'kategori_produk',
+        'produk',
+        'stok_barang',
+        'pemesanan',
+        'detail_pemesanan',
+        'pembayaran',
+        'pengembalian',
+        'panduan_penggunaan',
+        'aturan_rekomendasi',
+        'detail_rekomendasi',
+    ];
+
+    /** @var array<string, array<string, string>> */
+    private const CURATED_CATEGORY_META = [
+        'Tenda & Shelter' => [
+            'id' => 'Tenda',
+            'code' => 'GR-CAT//01',
+            'elev' => '2.500–3.700 MDPL',
+            'tag' => 'STORM SHELTER',
+            'img' => '/images/products/tenda/1-tenda-1.jpg',
+        ],
+        'Tas & Carrier' => [
+            'id' => 'Carrier',
+            'code' => 'GR-CAT//02',
+            'elev' => 'MULTI-DAY TREK',
+            'tag' => 'LOAD HAULER',
+            'img' => '/images/products/backpack-carrier/1-backpack-carrier-1.jpg',
+        ],
+        'Sleeping Bag & Matras' => [
+            'id' => 'Sleeping Bag',
+            'code' => 'GR-CAT//03',
+            'elev' => '-5°C COMFORT',
+            'tag' => 'THERMAL CORE',
+            'img' => '/images/products/sleeping-bag/1-sleeping-bag-1.jpg',
+        ],
+        'Jaket & Apparel' => [
+            'id' => 'Jaket',
+            'code' => 'GR-CAT//04',
+            'elev' => 'WIND & RAIN SHELL',
+            'tag' => 'OUTER ARMOR',
+            'img' => '/images/products/jacket/1-jacket-1.jpg',
+        ],
+        'Sepatu & Trail Run' => [
+            'id' => 'Sepatu',
+            'code' => 'GR-CAT//05',
+            'elev' => 'ROCK & MUD GRIP',
+            'tag' => 'ALL-TERRAIN',
+            'img' => '/images/products/hiking-shoes/1-hiking-shoes-1.jpg',
+        ],
+        'Kompor & Penerangan' => [
+            'id' => 'Masak & Lampu',
+            'code' => 'GR-CAT//06',
+            'elev' => 'BASECAMP UTILS',
+            'tag' => 'FIELD SUPPLY',
+            'img' => '/images/products/stove-portable/1-stove-portable-1.jpg',
+        ],
+        'Trekking Pole & Aksesori' => [
+            'id' => 'Trekking & Aksesori',
+            'code' => 'GR-CAT//07',
+            'elev' => 'SUMMIT SUPPORT',
+            'tag' => 'TRAIL ESSENTIALS',
+            'img' => '/images/products/tracking-pole/1-tracking-pole-1.jpg',
+        ],
+    ];
+
     public function isInitialized(): bool
     {
         try {
-            return Schema::hasTable('settings')
-                && Setting::get('webfiks_initialized') === '1';
+            return Schema::hasTable('users')
+                && Schema::hasColumn('users', 'id_user')
+                && Schema::hasTable('produk')
+                && Schema::hasColumn('produk', 'id_produk')
+                && Schema::hasTable('pengembalian')
+                && DB::table('users')->count() > 0;
         } catch (\Throwable) {
             return false;
         }
@@ -44,8 +100,205 @@ class WebFiksDatabaseService
 
     public function ensureInitialized(): void
     {
-        if (! $this->isInitialized()) {
+        if (! Schema::hasTable('users') || ! Schema::hasColumn('users', 'id_user')) {
+            $this->recreateErd12Schema(true);
             $this->seedCuratedDataset(false);
+
+            return;
+        }
+
+        if (! $this->isInitialized()) {
+            $this->createMissingErdTables();
+            $this->seedCuratedDataset(false);
+        }
+    }
+
+    public function recreateErd12Schema(bool $dropAllExisting = true): void
+    {
+        Schema::disableForeignKeyConstraints();
+        try {
+            if ($dropAllExisting) {
+                Schema::dropAllTables();
+            }
+            $this->createMissingErdTables();
+        } finally {
+            Schema::enableForeignKeyConstraints();
+        }
+    }
+
+    public function createMissingErdTables(): void
+    {
+        if (! Schema::hasTable('users')) {
+            Schema::create('users', function (Blueprint $table): void {
+                $table->increments('id_user');
+                $table->string('username', 50)->unique();
+                $table->string('password', 255);
+                $table->string('nama_lengkap', 100);
+                $table->string('email', 100)->unique();
+                $table->string('no_hp', 20)->nullable();
+                $table->string('role', 20)->default('pelanggan');
+                $table->boolean('status_aktif')->default(true);
+            });
+        }
+
+        if (! Schema::hasTable('pelanggan')) {
+            Schema::create('pelanggan', function (Blueprint $table): void {
+                $table->increments('id_pelanggan');
+                $table->unsignedInteger('id_user');
+                $table->text('alamat')->nullable();
+                $table->string('status_verifikasi', 50)->default('KTP Terverifikasi');
+                $table->foreign('id_user')->references('id_user')->on('users')->cascadeOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('kategori_produk')) {
+            Schema::create('kategori_produk', function (Blueprint $table): void {
+                $table->increments('id_kategori');
+                $table->string('nama_kategori', 50);
+                $table->string('deskripsi', 100)->nullable();
+            });
+        }
+
+        if (! Schema::hasTable('produk')) {
+            Schema::create('produk', function (Blueprint $table): void {
+                $table->increments('id_produk');
+                $table->unsignedInteger('id_kategori')->nullable();
+                $table->string('kode_seri', 30)->nullable();
+                $table->string('nama_produk', 100);
+                $table->string('merek', 50);
+                $table->text('deskripsi')->nullable();
+                $table->text('spesifikasi')->nullable();
+                $table->string('opsi_ukuran', 100)->nullable();
+                $table->decimal('harga_sewa', 10, 2)->default(0);
+                $table->decimal('harga_jual', 10, 2)->default(0);
+                $table->integer('stok')->default(0);
+                $table->string('kondisi', 50)->default('Baik · Lulus Inspeksi Basecamp');
+                $table->string('foto_produk', 255)->nullable();
+                $table->boolean('dapat_disewa')->default(true);
+                $table->boolean('dapat_dijual')->default(true);
+                $table->foreign('id_kategori')->references('id_kategori')->on('kategori_produk')->nullOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('stok_barang')) {
+            Schema::create('stok_barang', function (Blueprint $table): void {
+                $table->increments('id_stok');
+                $table->unsignedInteger('id_produk');
+                $table->unsignedInteger('id_user')->nullable();
+                $table->string('ukuran_terkait', 30)->nullable();
+                $table->string('jenis_perubahan', 20);
+                $table->integer('jumlah_perubahan')->default(0);
+                $table->dateTime('tanggal_perubahan');
+                $table->string('keterangan', 255)->nullable();
+                $table->foreign('id_produk')->references('id_produk')->on('produk')->cascadeOnDelete();
+                $table->foreign('id_user')->references('id_user')->on('users')->nullOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('pemesanan')) {
+            Schema::create('pemesanan', function (Blueprint $table): void {
+                $table->increments('id_pemesanan');
+                $table->unsignedInteger('id_pelanggan');
+                $table->string('kode_pemesanan', 20)->unique();
+                $table->dateTime('tanggal_pemesanan');
+                $table->string('jenis_pemesanan', 20);
+                $table->date('tanggal_mulai_sewa')->nullable();
+                $table->date('tanggal_akhir_sewa')->nullable();
+                $table->decimal('uang_jaminan', 10, 2)->default(0);
+                $table->decimal('total_harga', 10, 2)->default(0);
+                $table->string('status_pemesanan', 20)->default('Diajukan');
+                $table->foreign('id_pelanggan')->references('id_pelanggan')->on('pelanggan')->cascadeOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('detail_pemesanan')) {
+            Schema::create('detail_pemesanan', function (Blueprint $table): void {
+                $table->increments('id_detail');
+                $table->unsignedInteger('id_pemesanan');
+                $table->unsignedInteger('id_produk');
+                $table->string('ukuran_dipilih', 30)->nullable();
+                $table->integer('jumlah')->default(1);
+                $table->decimal('harga_satuan', 10, 2)->default(0);
+                $table->decimal('subtotal', 10, 2)->default(0);
+                $table->foreign('id_pemesanan')->references('id_pemesanan')->on('pemesanan')->cascadeOnDelete();
+                $table->foreign('id_produk')->references('id_produk')->on('produk')->cascadeOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('pembayaran')) {
+            Schema::create('pembayaran', function (Blueprint $table): void {
+                $table->increments('id_pembayaran');
+                $table->unsignedInteger('id_pemesanan');
+                $table->unsignedInteger('id_user')->nullable();
+                $table->dateTime('tanggal_pembayaran');
+                $table->string('jenis_pembayaran', 30);
+                $table->string('metode_pembayaran', 30);
+                $table->decimal('jumlah_bayar', 10, 2)->default(0);
+                $table->string('status_pembayaran', 20)->default('Lunas');
+                $table->foreign('id_pemesanan')->references('id_pemesanan')->on('pemesanan')->cascadeOnDelete();
+                $table->foreign('id_user')->references('id_user')->on('users')->nullOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('pengembalian')) {
+            Schema::create('pengembalian', function (Blueprint $table): void {
+                $table->increments('id_pengembalian');
+                $table->unsignedInteger('id_detail');
+                $table->unsignedInteger('id_user')->nullable();
+                $table->dateTime('tanggal_pengembalian');
+                $table->integer('hari_terlambat')->default(0);
+                $table->string('kondisi_barang', 40)->default('Baik');
+                $table->decimal('biaya_kondisi', 10, 2)->default(0);
+                $table->decimal('denda', 10, 2)->default(0);
+                $table->string('keterangan', 255)->nullable();
+                $table->foreign('id_detail')->references('id_detail')->on('detail_pemesanan')->cascadeOnDelete();
+                $table->foreign('id_user')->references('id_user')->on('users')->nullOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('panduan_penggunaan')) {
+            Schema::create('panduan_penggunaan', function (Blueprint $table): void {
+                $table->increments('id_panduan');
+                $table->unsignedInteger('id_user')->nullable();
+                $table->unsignedInteger('id_kategori')->nullable();
+                $table->unsignedInteger('id_produk');
+                $table->string('judul', 150);
+                $table->string('estimasi_waktu', 50)->nullable();
+                $table->text('langkah_pemasangan')->nullable();
+                $table->text('catatan_perawatan')->nullable();
+                $table->string('url_media', 255)->nullable();
+                $table->dateTime('tanggal_dibuat');
+                $table->foreign('id_user')->references('id_user')->on('users')->nullOnDelete();
+                $table->foreign('id_kategori')->references('id_kategori')->on('kategori_produk')->nullOnDelete();
+                $table->foreign('id_produk')->references('id_produk')->on('produk')->cascadeOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('aturan_rekomendasi')) {
+            Schema::create('aturan_rekomendasi', function (Blueprint $table): void {
+                $table->increments('id_aturan');
+                $table->unsignedInteger('id_user')->nullable();
+                $table->string('nama_paket', 100);
+                $table->string('tujuan_kegiatan', 100)->nullable();
+                $table->string('jenis_aktivitas', 50)->nullable();
+                $table->integer('durasi_min')->default(1);
+                $table->integer('durasi_max')->default(2);
+                $table->integer('peserta_min')->default(1);
+                $table->integer('peserta_max')->default(4);
+                $table->foreign('id_user')->references('id_user')->on('users')->nullOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('detail_rekomendasi')) {
+            Schema::create('detail_rekomendasi', function (Blueprint $table): void {
+                $table->increments('id_detail_rek');
+                $table->unsignedInteger('id_aturan');
+                $table->unsignedInteger('id_produk');
+                $table->string('ukuran_disarankan', 30)->nullable();
+                $table->integer('jumlah_per_orang')->default(1);
+                $table->foreign('id_aturan')->references('id_aturan')->on('aturan_rekomendasi')->cascadeOnDelete();
+                $table->foreign('id_produk')->references('id_produk')->on('produk')->cascadeOnDelete();
+            });
         }
     }
 
@@ -64,214 +317,184 @@ class WebFiksDatabaseService
 
     public function seedCuratedDataset(bool $wipeExisting = true): void
     {
+        if (! Schema::hasTable('users') || ! Schema::hasColumn('users', 'id_user')) {
+            $this->recreateErd12Schema(true);
+        } elseif ($wipeExisting) {
+            Schema::disableForeignKeyConstraints();
+            try {
+                foreach (array_reverse(self::ERD_TABLES) as $table) {
+                    if (Schema::hasTable($table)) {
+                        DB::table($table)->truncate();
+                    }
+                }
+            } finally {
+                Schema::enableForeignKeyConstraints();
+            }
+        }
+
+        if (! $wipeExisting && DB::table('users')->count() > 0) {
+            return;
+        }
+
         $dataset = $this->loadRawDataset();
         if (empty($dataset)) {
             return;
         }
 
-        if (Role::query()->count() === 0) {
-            app(RolePermissionSeeder::class)->run();
-        }
+        DB::transaction(function () use ($dataset): void {
+            // 1. Seed Users & Pelanggan
+            $userIdByEmail = [];
+            $userIdByName = [];
+            $pelangganIdByUserId = [];
+            $pelangganIdByProtoId = [];
 
-        Schema::disableForeignKeyConstraints();
-        try {
-            if ($wipeExisting) {
-                foreach ([
-                    'rental_return_items',
-                    'rental_returns',
-                    'rental_handover_items',
-                    'rental_handovers',
-                    'inspection_photos',
-                    'inspections',
-                    'additional_charges',
-                    'deposit_transactions',
-                    'deposits',
-                    'refunds',
-                    'payment_proofs',
-                    'payment_attempts',
-                    'payments',
-                    'rental_asset_assignments',
-                    'rental_order_items',
-                    'rental_orders',
-                    'sales_payment_attempts',
-                    'sales_payments',
-                    'sales_stock_reservations',
-                    'sales_order_items',
-                    'sales_orders',
-                    'stock_movements',
-                    'rental_assets',
-                    'product_images',
-                    'product_variants',
-                    'products',
-                    'categories',
-                    'activity_logs',
-                    'sessions',
-                    'role_user',
-                    'users',
-                ] as $table) {
-                    if (Schema::hasTable($table)) {
-                        DB::table($table)->truncate();
-                    }
+            foreach ($dataset['users'] ?? [] as $u) {
+                $email = strtolower(trim((string) $u['email']));
+                $name = (string) $u['name'];
+                $role = $this->normalizeRole((string) ($u['role'] ?? 'pelanggan'));
+                $username = match ($email) {
+                    'kiandra@gearora.id' => 'admin',
+                    'salman.gudang@gearora.id' => 'salman',
+                    'queenza.owner@gearora.id' => 'queenza',
+                    '541251139@student.smktelkom-pwt.sch.id' => 'heikmatiar',
+                    default => $this->uniqueUsername($email, $name),
+                };
+
+                $idUser = (int) DB::table('users')->insertGetId([
+                    'username' => $username,
+                    'password' => Hash::make($email === 'kiandra@gearora.id' ? '123456' : 'password123'),
+                    'nama_lengkap' => $this->clip($name, 100),
+                    'email' => $this->clip($email, 100),
+                    'no_hp' => '0812-0000-1111',
+                    'role' => $role,
+                    'status_aktif' => (bool) ($u['active'] ?? true),
+                ]);
+
+                $userIdByEmail[$email] = $idUser;
+                $userIdByName[strtolower($name)] = $idUser;
+            }
+
+            foreach ($dataset['customers'] ?? [] as $cust) {
+                $email = strtolower(trim((string) $cust['email']));
+                $name = (string) $cust['name'];
+
+                if (isset($userIdByEmail[$email])) {
+                    $idUser = $userIdByEmail[$email];
+                    DB::table('users')->where('id_user', $idUser)->update([
+                        'no_hp' => $this->clip((string) ($cust['hp'] ?? '0812-3456-7890'), 20),
+                    ]);
+                } else {
+                    $idUser = (int) DB::table('users')->insertGetId([
+                        'username' => $this->uniqueUsername($email, $name),
+                        'password' => Hash::make('password123'),
+                        'nama_lengkap' => $this->clip($name, 100),
+                        'email' => $this->clip($email, 100),
+                        'no_hp' => $this->clip((string) ($cust['hp'] ?? '0812-3456-7890'), 20),
+                        'role' => 'pelanggan',
+                        'status_aktif' => true,
+                    ]);
+                    $userIdByEmail[$email] = $idUser;
+                    $userIdByName[strtolower($name)] = $idUser;
+                }
+
+                $idPelanggan = (int) DB::table('pelanggan')->insertGetId([
+                    'id_user' => $idUser,
+                    'alamat' => (string) ($cust['address'] ?? 'Purwokerto, Banyumas'),
+                    'status_verifikasi' => $this->clip((string) ($cust['ktpStatus'] ?? 'KTP Terverifikasi'), 50),
+                ]);
+
+                $pelangganIdByUserId[$idUser] = $idPelanggan;
+                $pelangganIdByProtoId[(int) $cust['id']] = $idPelanggan;
+            }
+
+            // Pastikan setiap user memiliki entri pelanggan jika memesan lewat simulasi/testing
+            foreach ($userIdByEmail as $idUser) {
+                if (! isset($pelangganIdByUserId[$idUser])) {
+                    $pelangganIdByUserId[$idUser] = (int) DB::table('pelanggan')->insertGetId([
+                        'id_user' => $idUser,
+                        'alamat' => 'Basecamp GEARORA Purwokerto',
+                        'status_verifikasi' => 'Terverifikasi Internal',
+                    ]);
                 }
             }
-        } finally {
-            Schema::enableForeignKeyConstraints();
-        }
 
-        DB::transaction(function () use ($dataset): void {
-            $catMetaMap = [];
+            $adminUserId = $userIdByEmail['kiandra@gearora.id'] ?? reset($userIdByEmail) ?: null;
+
+            // 2. Seed Kategori Produk
             $categoryIdByKey = [];
-
-            foreach ($dataset['categories'] ?? [] as $idx => $cat) {
+            foreach ($dataset['categories'] ?? [] as $cat) {
                 $catKey = (string) $cat['id'];
-                $slug = Str::slug($catKey);
-                $category = Category::query()->updateOrCreate(
-                    ['slug' => $slug],
-                    [
-                        'name' => (string) $cat['name'],
-                        'description' => (string) ($cat['desc'] ?? ''),
-                        'icon' => 'mountain',
-                        'image_path' => (string) ($cat['img'] ?? '/images/products/tenda/1-tenda-1.jpg'),
-                        'is_active' => true,
-                        'sort_order' => $idx + 1,
-                    ],
-                );
-                $categoryIdByKey[$catKey] = $category->id;
-                $catMetaMap[(string) $category->id] = [
-                    'catKey' => $catKey,
-                    'code' => (string) ($cat['code'] ?? ('GR-CAT//0'.($idx + 1))),
-                    'elev' => (string) ($cat['elev'] ?? 'ALL-TERRAIN'),
-                    'tag' => (string) ($cat['tag'] ?? 'OUTDOOR GEAR'),
-                ];
+                $idKategori = (int) DB::table('kategori_produk')->insertGetId([
+                    'nama_kategori' => $this->clip((string) $cat['name'], 50),
+                    'deskripsi' => $this->clip((string) ($cat['desc'] ?? ''), 100),
+                ]);
+                $categoryIdByKey[$catKey] = $idKategori;
             }
 
-            Setting::put('webfiks_category_meta', json_encode($catMetaMap, JSON_UNESCAPED_UNICODE), 'webfiks');
-
-            $productIdMap = [];
-            $variantMap = [];
+            // 3. Seed Produk & Panduan Penggunaan
+            $productMap = [];
+            $productIdByName = [];
 
             foreach ($dataset['products'] ?? [] as $pIdx => $prod) {
                 $catKey = (string) ($prod['category'] ?? 'Tenda');
                 $catId = $categoryIdByKey[$catKey] ?? reset($categoryIdByKey) ?: null;
-                $slug = Str::slug($prod['name'].'-'.$prod['id']);
-                $rentPrice = (int) ($prod['rentPrice'] ?? 50000);
-                $buyPrice = (int) ($prod['buyPrice'] ?? 950000);
+                $sizeOptions = array_values($prod['sizeOptions'] ?? [['label' => 'All-Size', 'stock' => 4]]);
+                $totalStock = array_sum(array_map(fn (array $s) => max(0, (int) ($s['stock'] ?? 0)), $sizeOptions));
 
-                $product = Product::query()->updateOrCreate(
-                    ['slug' => $slug],
-                    [
-                        'category_id' => $catId,
-                        'name' => (string) $prod['name'],
-                        'description' => (string) ($prod['specs'] ?? ''),
-                        'brand' => (string) ($prod['brand'] ?? 'GEARORA'),
-                        'type' => ProductType::Both,
-                        'status' => ProductStatus::Active,
-                        'specifications' => [
-                            'serial' => (string) ($prod['serial'] ?? ('GR-EQ//0'.($pIdx + 1))),
-                            'elevGrade' => (string) ($prod['elevGrade'] ?? 'EXPEDITION GRADE'),
-                            'categoryKey' => $catKey,
-                            'condition' => (string) ($prod['condition'] ?? 'Baik · Lulus Inspeksi Basecamp'),
-                            'specs' => (string) ($prod['specs'] ?? ''),
-                            'hasSize' => (bool) ($prod['hasSize'] ?? true),
-                            'sizeLabel' => (string) ($prod['sizeLabel'] ?? 'Pilih Opsi Size'),
-                            'defaultSize' => (string) ($prod['defaultSize'] ?? 'All-Size'),
-                            'rentedStock' => (int) ($prod['rentedStock'] ?? 0),
-                            'gallery' => array_values($prod['gallery'] ?? [$prod['img'] ?? '/images/products/tenda/1-tenda-1.jpg']),
-                            'guideTitle' => (string) ($prod['guideTitle'] ?? ('Panduan '.$prod['name'])),
-                            'guideTime' => (string) ($prod['guideTime'] ?? '± 5 Menit Persiapan'),
-                            'guideSteps' => array_values($prod['guideSteps'] ?? []),
-                            'guideWarning' => (string) ($prod['guideWarning'] ?? ''),
-                        ],
-                        'requires_deposit' => true,
-                        'deposit_amount' => round($rentPrice * 0.5),
-                        'rental_price_per_day' => $rentPrice,
-                        'sale_price' => $buyPrice,
-                        'is_featured' => $pIdx < 6,
-                        'thumbnail_path' => (string) ($prod['img'] ?? '/images/products/tenda/1-tenda-1.jpg'),
-                    ],
-                );
-
-                $productIdMap[(int) $prod['id']] = $product;
-
-                ProductImage::query()->updateOrCreate(
-                    ['product_id' => $product->id, 'is_primary' => true],
-                    [
-                        'path' => (string) ($prod['img'] ?? '/images/products/tenda/1-tenda-1.jpg'),
-                        'alt' => $product->name,
-                        'sort_order' => 0,
-                    ],
-                );
-
-                foreach ($prod['sizeOptions'] ?? [] as $sIdx => $so) {
-                    $label = (string) ($so['label'] ?? 'All-Size');
-                    $stock = (int) ($so['stock'] ?? 0);
-                    $sku = strtoupper('GR-'.$product->id.'-'.($sIdx + 1).'-'.Str::slug($label));
-                    $sku = substr($sku, 0, 90);
-
-                    $variant = ProductVariant::query()->updateOrCreate(
-                        ['sku' => $sku],
-                        [
-                            'product_id' => $product->id,
-                            'name' => $label,
-                            'attributes' => ['size' => $label],
-                            'rental_price_per_day' => $rentPrice,
-                            'sale_price' => $buyPrice,
-                            'stock_quantity' => $stock,
-                            'is_active' => true,
-                            'sort_order' => $sIdx,
-                        ],
-                    );
-
-                    $variantMap[$product->id.'|'.$label] = $variant;
-                }
-            }
-
-            // Seed Users (Customers + Staff)
-            $customerMetaMap = [];
-            $userByEmail = [];
-            $customerByProtoId = [];
-
-            foreach ($dataset['customers'] ?? [] as $cust) {
-                $email = strtolower(trim((string) $cust['email']));
-                $user = User::query()->updateOrCreate(
-                    ['email' => $email],
-                    [
-                        'name' => (string) $cust['name'],
-                        'phone' => (string) ($cust['hp'] ?? '0812-3456-7890'),
-                        'address' => (string) ($cust['address'] ?? 'Purwokerto, Banyumas'),
-                        'password' => 'password123',
-                        'is_active' => true,
-                    ],
-                );
-                $user->assignRole(RoleName::Customer);
-                $userByEmail[$email] = $user;
-                $customerByProtoId[(int) $cust['id']] = $user;
-                $customerMetaMap[(string) $user->id] = [
-                    'ktpStatus' => (string) ($cust['ktpStatus'] ?? 'KTP Terverifikasi'),
+                $specMeta = [
+                    'categoryKey' => $catKey,
+                    'elevGrade' => (string) ($prod['elevGrade'] ?? '3.000M · EXPEDITION GRADE'),
+                    'specs' => (string) ($prod['specs'] ?? ''),
+                    'hasSize' => (bool) ($prod['hasSize'] ?? true),
+                    'sizeLabel' => (string) ($prod['sizeLabel'] ?? 'Pilih Opsi Size'),
+                    'defaultSize' => (string) ($prod['defaultSize'] ?? ($sizeOptions[0]['label'] ?? 'All-Size')),
+                    'rentedStock' => (int) ($prod['rentedStock'] ?? 0),
+                    'gallery' => array_values($prod['gallery'] ?? [$prod['img'] ?? '/images/products/tenda/1-tenda-1.jpg']),
+                    'sizeOptions' => $sizeOptions,
                 ];
+
+                $idProduk = (int) DB::table('produk')->insertGetId([
+                    'id_kategori' => $catId,
+                    'kode_seri' => $this->clip((string) ($prod['serial'] ?? ('GR-EQ//0'.($pIdx + 1))), 30),
+                    'nama_produk' => $this->clip((string) $prod['name'], 100),
+                    'merek' => $this->clip((string) ($prod['brand'] ?? 'GEARORA'), 50),
+                    'deskripsi' => (string) ($prod['specs'] ?? ''),
+                    'spesifikasi' => json_encode($specMeta, JSON_UNESCAPED_UNICODE),
+                    'opsi_ukuran' => $this->formatSizeOptions($sizeOptions),
+                    'harga_sewa' => (int) ($prod['rentPrice'] ?? 50000),
+                    'harga_jual' => (int) ($prod['buyPrice'] ?? 950000),
+                    'stok' => $totalStock,
+                    'kondisi' => $this->clip((string) ($prod['condition'] ?? 'Baik · Lulus Inspeksi Basecamp'), 50),
+                    'foto_produk' => $this->clip((string) ($prod['img'] ?? '/images/products/tenda/1-tenda-1.jpg'), 255),
+                    'dapat_disewa' => true,
+                    'dapat_dijual' => true,
+                ]);
+
+                $productMap[(int) $prod['id']] = [
+                    'id_produk' => $idProduk,
+                    'id_kategori' => $catId,
+                    'nama_produk' => (string) $prod['name'],
+                    'rentPrice' => (int) ($prod['rentPrice'] ?? 50000),
+                    'img' => (string) ($prod['img'] ?? '/images/products/tenda/1-tenda-1.jpg'),
+                    'defaultSize' => (string) ($sizeOptions[0]['label'] ?? 'All-Size'),
+                ];
+                $productIdByName[strtolower((string) $prod['name'])] = $idProduk;
+
+                DB::table('panduan_penggunaan')->insert([
+                    'id_user' => $adminUserId,
+                    'id_kategori' => $catId,
+                    'id_produk' => $idProduk,
+                    'judul' => $this->clip((string) ($prod['guideTitle'] ?? ('Panduan Penggunaan '.$prod['name'])), 150),
+                    'estimasi_waktu' => $this->clip((string) ($prod['guideTime'] ?? '± 5 Menit Persiapan'), 50),
+                    'langkah_pemasangan' => json_encode(array_values($prod['guideSteps'] ?? []), JSON_UNESCAPED_UNICODE),
+                    'catatan_perawatan' => (string) ($prod['guideWarning'] ?? 'Bersihkan dan keringkan perlengkapan sebelum dikembalikan.'),
+                    'url_media' => $this->clip((string) ($prod['img'] ?? '/images/products/tenda/1-tenda-1.jpg'), 255),
+                    'tanggal_dibuat' => now()->format('Y-m-d H:i:s'),
+                ]);
             }
 
-            foreach ($dataset['users'] ?? [] as $u) {
-                $email = strtolower(trim((string) $u['email']));
-                $user = User::query()->updateOrCreate(
-                    ['email' => $email],
-                    [
-                        'name' => (string) $u['name'],
-                        'phone' => $userByEmail[$email]->phone ?? '0812-0000-1111',
-                        'address' => $userByEmail[$email]->address ?? 'Basecamp GEARORA Purwokerto',
-                        'password' => $email === 'kiandra@gearora.id' ? '123456' : 'password123',
-                        'is_active' => (bool) ($u['active'] ?? true),
-                    ],
-                );
-                $roleEnum = $this->protoRoleToEnum((string) ($u['role'] ?? 'pelanggan'));
-                $user->roles()->sync([Role::query()->where('name', $roleEnum->value)->value('id')]);
-                $userByEmail[$email] = $user;
-            }
-
-            Setting::put('webfiks_customer_meta', json_encode($customerMetaMap, JSON_UNESCAPED_UNICODE), 'webfiks');
-
-            // Seed Rental Orders & Payments
-            $orderByCode = [];
+            // 4. Seed Pemesanan (Sewa), Detail Pemesanan, Pembayaran, Pengembalian
+            $orderIdByCode = [];
             $datePairs = [
                 1 => ['2026-11-26', '2026-11-28'],
                 2 => ['2026-11-27', '2026-11-28'],
@@ -282,237 +505,227 @@ class WebFiksDatabaseService
 
             foreach ($dataset['orders'] ?? [] as $ord) {
                 $protoId = (int) $ord['id'];
-                $customer = $customerByProtoId[(int) ($ord['customerId'] ?? 1)] ?? User::query()->first();
-                $product = $productIdMap[(int) ($ord['productId'] ?? 1)] ?? Product::query()->first();
-                if (! $customer || ! $product) {
+                $idPelanggan = $pelangganIdByProtoId[(int) ($ord['customerId'] ?? 1)] ?? reset($pelangganIdByUserId);
+                $prodInfo = $productMap[(int) ($ord['productId'] ?? 1)] ?? reset($productMap);
+                if (! $idPelanggan || ! $prodInfo) {
                     continue;
                 }
 
-                $sizeLabel = (string) ($ord['sizeLabel'] ?? 'All-Size');
-                $variant = $variantMap[$product->id.'|'.$sizeLabel] ?? $product->variants()->first();
                 [$startStr, $endStr] = $datePairs[$protoId] ?? ['2026-11-26', '2026-11-28'];
-                $days = max(1, (int) ($ord['days'] ?? 2));
                 $total = (int) ($ord['total'] ?? 100000);
                 $dp50 = (int) ($ord['dp50'] ?? round($total * 0.5));
                 $statusStr = (string) ($ord['status'] ?? 'Diajukan');
-                $dbStatus = $this->protoOrderStatusToEnum($statusStr);
                 $cleanCode = ltrim((string) $ord['no'], '#');
+                $sizeLabel = (string) ($ord['sizeLabel'] ?? $prodInfo['defaultSize']);
+                $qty = max(1, (int) ($ord['qty'] ?? 1));
+                $dailyRate = (int) ($ord['dailyRate'] ?? $prodInfo['rentPrice']);
 
-                $rentalOrder = RentalOrder::query()->updateOrCreate(
-                    ['order_code' => $cleanCode],
-                    [
-                        'customer_id' => $customer->id,
-                        'start_date' => $startStr,
-                        'end_date' => $endStr,
-                        'blocking_end_date' => Carbon::parse($endStr)->toDateString(),
-                        'duration_days' => $days,
-                        'subtotal' => $total,
-                        'deposit_total' => $dp50,
-                        'total' => $total,
-                        'order_status' => $dbStatus,
-                        'notes' => json_encode([
-                            'itemsSummary' => (string) ($ord['items'] ?? ''),
-                            'payStatus' => (string) ($ord['payStatus'] ?? 'Jaminan 50% Masuk'),
-                            'paidAmount' => (int) ($ord['paidAmount'] ?? $dp50),
-                            'dailyRate' => (int) ($ord['dailyRate'] ?? $product->rental_price_per_day),
-                            'lateDays' => (int) ($ord['lateDays'] ?? 0),
-                            'condFee' => (int) ($ord['condFee'] ?? 0),
-                            'stockRestored' => in_array($statusStr, ['Dikembalikan', 'Selesai', 'Ditolak', 'Dibatalkan'], true),
-                            'protoStatus' => $statusStr,
-                        ], JSON_UNESCAPED_UNICODE),
-                    ],
-                );
+                $idPemesanan = (int) DB::table('pemesanan')->insertGetId([
+                    'id_pelanggan' => $idPelanggan,
+                    'kode_pemesanan' => $this->clip($cleanCode, 20),
+                    'tanggal_pemesanan' => Carbon::parse($startStr)->subDay()->setTime(9, 0)->format('Y-m-d H:i:s'),
+                    'jenis_pemesanan' => 'Sewa',
+                    'tanggal_mulai_sewa' => $startStr,
+                    'tanggal_akhir_sewa' => $endStr,
+                    'uang_jaminan' => $dp50,
+                    'total_harga' => $total,
+                    'status_pemesanan' => $this->clip($statusStr, 20),
+                ]);
 
-                RentalOrderItem::query()->updateOrCreate(
-                    ['rental_order_id' => $rentalOrder->id],
-                    [
-                        'product_id' => $product->id,
-                        'product_variant_id' => $variant?->id,
-                        'product_name_snapshot' => $product->name,
-                        'variant_name_snapshot' => $sizeLabel,
-                        'rental_price_snapshot' => (int) ($ord['dailyRate'] ?? $product->rental_price_per_day),
-                        'quantity' => max(1, (int) ($ord['qty'] ?? 1)),
-                        'duration_days' => $days,
-                        'line_total' => $total,
-                    ],
-                );
+                $idDetail = (int) DB::table('detail_pemesanan')->insertGetId([
+                    'id_pemesanan' => $idPemesanan,
+                    'id_produk' => $prodInfo['id_produk'],
+                    'ukuran_dipilih' => $this->clip($sizeLabel, 30),
+                    'jumlah' => $qty,
+                    'harga_satuan' => $dailyRate,
+                    'subtotal' => $total,
+                ]);
 
-                $orderByCode[(string) $ord['no']] = $rentalOrder;
+                if (in_array($statusStr, ['Dikembalikan', 'Selesai'], true)) {
+                    DB::table('pengembalian')->insert([
+                        'id_detail' => $idDetail,
+                        'id_user' => $adminUserId,
+                        'tanggal_pengembalian' => Carbon::parse($endStr)->setTime(16, 0)->format('Y-m-d H:i:s'),
+                        'hari_terlambat' => (int) ($ord['lateDays'] ?? 0),
+                        'kondisi_barang' => 'Baik',
+                        'biaya_kondisi' => (int) ($ord['condFee'] ?? 0),
+                        'denda' => ((int) ($ord['lateDays'] ?? 0) * $dailyRate) + (int) ($ord['condFee'] ?? 0),
+                        'keterangan' => 'Pengembalian selesai diverifikasi.',
+                    ]);
+                }
+
+                $orderIdByCode[(string) $ord['no']] = $idPemesanan;
             }
 
             foreach ($dataset['payments'] ?? [] as $pm) {
-                $ordModel = $orderByCode[(string) ($pm['orderNo'] ?? '')] ?? RentalOrder::query()->first();
-                if (! $ordModel) {
+                $idPemesanan = $orderIdByCode[(string) ($pm['orderNo'] ?? '')] ?? null;
+                if (! $idPemesanan) {
                     continue;
                 }
-                Payment::query()->create([
-                    'rental_order_id' => $ordModel->id,
-                    'method' => $this->protoMethodToEnum((string) ($pm['method'] ?? 'Transfer BCA')),
-                    'amount' => (int) ($pm['amount'] ?? 0),
-                    'rental_amount' => (int) ($pm['amount'] ?? 0),
-                    'deposit_amount' => str_contains((string) ($pm['type'] ?? ''), 'Jaminan') ? (int) ($pm['amount'] ?? 0) : 0,
-                    'status' => PaymentStatus::Verified,
-                    'reference' => 'PAY-'.strtoupper(Str::random(6)),
-                    'customer_note' => json_encode([
-                        'typeLabel' => (string) ($pm['type'] ?? 'Jaminan Awal (50%)'),
-                        'methodLabel' => (string) ($pm['method'] ?? 'Transfer BCA'),
-                        'statusLabel' => (string) ($pm['status'] ?? 'Lunas'),
-                    ], JSON_UNESCAPED_UNICODE),
-                    'verified_at' => now(),
-                    'settled_at' => now(),
+                DB::table('pembayaran')->insert([
+                    'id_pemesanan' => $idPemesanan,
+                    'id_user' => $adminUserId,
+                    'tanggal_pembayaran' => now()->format('Y-m-d H:i:s'),
+                    'jenis_pembayaran' => $this->clip((string) ($pm['type'] ?? 'Jaminan Awal (50%)'), 30),
+                    'metode_pembayaran' => $this->clip((string) ($pm['method'] ?? 'Transfer BCA'), 30),
+                    'jumlah_bayar' => (int) ($pm['amount'] ?? 0),
+                    'status_pembayaran' => $this->clip((string) ($pm['status'] ?? 'Lunas'), 20),
                 ]);
             }
 
-            // Seed Retail Sales Orders
+            // 5. Seed Pemesanan Pembelian (Beli) + Pembayaran
             foreach ($dataset['sales'] ?? [] as $sIdx => $sale) {
                 $buyerName = (string) ($sale['buyer'] ?? 'Heikmatiar Rabbaniy');
-                $buyer = User::query()->where('name', 'like', '%'.explode(' ', $buyerName)[0].'%')->first()
-                    ?? User::query()->first();
-                if (! $buyer) {
+                $matchedUserId = $userIdByName[strtolower($buyerName)] ?? null;
+                if (! $matchedUserId) {
+                    foreach ($userIdByName as $nm => $uid) {
+                        if (str_contains($nm, strtolower(explode(' ', $buyerName)[0]))) {
+                            $matchedUserId = $uid;
+                            break;
+                        }
+                    }
+                }
+                $matchedUserId ??= reset($userIdByEmail);
+                $idPelanggan = $pelangganIdByUserId[$matchedUserId] ?? reset($pelangganIdByUserId);
+
+                $brandName = strtoupper((string) ($sale['brand'] ?? 'EIGER'));
+                $prodRow = DB::table('produk')->whereRaw('UPPER(merek) = ?', [$brandName])->first()
+                    ?? DB::table('produk')->first();
+                if (! $idPelanggan || ! $prodRow) {
                     continue;
                 }
-                $firstProd = Product::query()->where('brand', (string) ($sale['brand'] ?? 'EIGER'))->first()
-                    ?? Product::query()->first();
-                $firstVar = $firstProd?->variants()->first();
-                $totalSale = (int) ($sale['total'] ?? 1000000);
+
                 $qtySale = max(1, (int) ($sale['qty'] ?? 1));
+                $totalSale = (int) ($sale['total'] ?? 1000000);
                 $codeSale = ltrim((string) ($sale['no'] ?? ('SL-2026-00'.($sIdx + 1))), '#');
+                $saleDate = now()->subDays($sIdx + 1)->format('Y-m-d H:i:s');
+                $sizes = $this->parseSizeOptions($prodRow->opsi_ukuran);
 
-                $soModel = SalesOrder::query()->updateOrCreate(
-                    ['order_code' => $codeSale],
-                    [
-                        'customer_id' => $buyer->id,
-                        'subtotal' => $totalSale,
-                        'discount_total' => 0,
-                        'total' => $totalSale,
-                        'payment_status' => PaymentStatus::Verified,
-                        'order_status' => SalesOrderStatus::Completed,
-                        'notes' => json_encode([
-                            'buyerLabel' => $buyerName,
-                            'dateLabel' => (string) ($sale['date'] ?? now()->format('d M Y')),
-                            'itemSummary' => (string) ($sale['item'] ?? ''),
-                            'brand' => (string) ($sale['brand'] ?? 'EIGER'),
-                            'methodLabel' => (string) ($sale['method'] ?? 'QRIS Instant'),
-                            'statusLabel' => (string) ($sale['status'] ?? 'Lunas'),
-                        ], JSON_UNESCAPED_UNICODE),
-                        'confirmed_at' => now()->subDays($sIdx + 2),
-                        'completed_at' => now()->subDays($sIdx + 1),
-                    ],
-                );
+                $idPemesananSale = (int) DB::table('pemesanan')->insertGetId([
+                    'id_pelanggan' => $idPelanggan,
+                    'kode_pemesanan' => $this->clip($codeSale, 20),
+                    'tanggal_pemesanan' => $saleDate,
+                    'jenis_pemesanan' => 'Beli',
+                    'tanggal_mulai_sewa' => null,
+                    'tanggal_akhir_sewa' => null,
+                    'uang_jaminan' => 0,
+                    'total_harga' => $totalSale,
+                    'status_pemesanan' => 'Selesai',
+                ]);
 
-                SalesOrderItem::query()->updateOrCreate(
-                    ['sales_order_id' => $soModel->id],
-                    [
-                        'product_id' => $firstProd?->id,
-                        'product_variant_id' => $firstVar?->id,
-                        'product_name_snapshot' => (string) ($sale['item'] ?? ($firstProd?->name ?? 'Gear Outdoor')),
-                        'variant_name_snapshot' => $firstVar?->name ?? 'All-Size',
-                        'sku_snapshot' => $firstVar?->sku ?? 'GR-SALE',
-                        'unit_price_snapshot' => (int) round($totalSale / $qtySale),
-                        'quantity' => $qtySale,
-                        'line_total' => $totalSale,
-                    ],
-                );
+                DB::table('detail_pemesanan')->insert([
+                    'id_pemesanan' => $idPemesananSale,
+                    'id_produk' => $prodRow->id_produk,
+                    'ukuran_dipilih' => $this->clip((string) ($sizes[0]['label'] ?? 'All-Size'), 30),
+                    'jumlah' => $qtySale,
+                    'harga_satuan' => (int) round($totalSale / $qtySale),
+                    'subtotal' => $totalSale,
+                ]);
 
-                SalesPayment::query()->updateOrCreate(
-                    ['sales_order_id' => $soModel->id],
-                    [
-                        'method' => $this->protoMethodToEnum((string) ($sale['method'] ?? 'QRIS'))->value,
-                        'amount' => $totalSale,
-                        'status' => PaymentStatus::Verified->value,
-                        'reference' => 'SLPAY-'.($sIdx + 1),
-                        'verified_at' => now(),
-                        'settled_at' => now(),
-                    ],
-                );
+                DB::table('pembayaran')->insert([
+                    'id_pemesanan' => $idPemesananSale,
+                    'id_user' => $adminUserId,
+                    'tanggal_pembayaran' => $saleDate,
+                    'jenis_pembayaran' => 'Pembelian Lunas',
+                    'metode_pembayaran' => $this->clip((string) ($sale['method'] ?? 'QRIS Instant'), 30),
+                    'jumlah_bayar' => $totalSale,
+                    'status_pembayaran' => $this->clip((string) ($sale['status'] ?? 'Lunas'), 20),
+                ]);
             }
 
-            // Seed Stock Logs
-            $anyVariant = ProductVariant::query()->first();
-            if ($anyVariant && StockMovement::query()->count() === 0) {
+            // 6. Seed Stok Barang Logs
+            $firstProduct = reset($productMap);
+            if ($firstProduct) {
                 foreach (array_reverse($dataset['stockLogs'] ?? []) as $lg) {
-                    StockMovement::query()->create([
-                        'product_variant_id' => $anyVariant->id,
-                        'type' => str_contains((string) ($lg['tag'] ?? ''), 'KEMBALI')
-                            ? StockMovementType::RentalReturn
-                            : (str_contains((string) ($lg['tag'] ?? ''), 'DISEWA') ? StockMovementType::RentalOut : StockMovementType::Adjustment),
-                        'quantity_before' => $anyVariant->stock_quantity,
-                        'quantity_after' => $anyVariant->stock_quantity,
-                        'status_after' => (string) ($lg['tag'] ?? 'UPDATE STOK'),
-                        'reason' => (string) ($lg['text'] ?? ''),
+                    $tag = (string) ($lg['tag'] ?? 'UPDATE STOK');
+                    $jenis = str_contains($tag, 'KEMBALI')
+                        ? 'KEMBALI'
+                        : (str_contains($tag, 'DISEWA') ? 'DISEWA' : (str_contains($tag, 'SERVIS') ? 'SERVIS' : 'PENYESUAIAN'));
+
+                    DB::table('stok_barang')->insert([
+                        'id_produk' => $firstProduct['id_produk'],
+                        'id_user' => $adminUserId,
+                        'ukuran_terkait' => $this->clip($firstProduct['defaultSize'], 30),
+                        'jenis_perubahan' => $this->clip($jenis, 20),
+                        'jumlah_perubahan' => str_contains($tag, '-4') ? -4 : 1,
+                        'tanggal_perubahan' => now()->format('Y-m-d H:i:s'),
+                        'keterangan' => $this->clip((string) ($lg['text'] ?? ''), 255),
                     ]);
                 }
             }
 
-            Setting::put('webfiks_rekom_rules', json_encode($dataset['rekomRules'] ?? [], JSON_UNESCAPED_UNICODE), 'webfiks');
-            Setting::put('webfiks_initialized', '1', 'webfiks');
+            // 7. Seed Aturan Rekomendasi & Detail Rekomendasi
+            foreach ($dataset['rekomRules'] ?? [] as $rIdx => $rule) {
+                $title = (string) ($rule['title'] ?? 'GUNUNG PRAU · 2H1M');
+                $idAturan = (int) DB::table('aturan_rekomendasi')->insertGetId([
+                    'id_user' => $adminUserId,
+                    'nama_paket' => $this->clip($title, 100),
+                    'tujuan_kegiatan' => $this->clip(trim(explode('·', $title)[0] ?? $title), 100),
+                    'jenis_aktivitas' => 'Pendakian Gunung',
+                    'durasi_min' => $rIdx === 0 ? 2 : 3,
+                    'durasi_max' => $rIdx === 0 ? 2 : 3,
+                    'peserta_min' => 4,
+                    'peserta_max' => 4,
+                ]);
+
+                $this->seedDetailRekomendasiFromGearText($idAturan, (string) ($rule['gear'] ?? ''));
+            }
         });
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function buildLiveState(?User $currentUser = null): array
+    public function buildLiveState(?object $currentUser = null): array
     {
-        $catMeta = json_decode((string) Setting::get('webfiks_category_meta', '{}'), true) ?: [];
-        $custMeta = json_decode((string) Setting::get('webfiks_customer_meta', '{}'), true) ?: [];
-        $rekomRules = json_decode((string) Setting::get('webfiks_rekom_rules', '[]'), true) ?: [];
-
-        $productsRaw = Product::query()
-            ->where('status', ProductStatus::Active->value)
-            ->with(['category', 'variants'])
-            ->orderBy('id')
+        $productsRaw = DB::table('produk')
+            ->leftJoin('kategori_produk', 'produk.id_kategori', '=', 'kategori_produk.id_kategori')
+            ->select([
+                'produk.*',
+                'kategori_produk.nama_kategori',
+            ])
+            ->orderBy('produk.id_produk')
             ->get();
 
-        $categoriesRaw = Category::query()
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
+        $categoriesRaw = DB::table('kategori_produk')->orderBy('id_kategori')->get();
+        $guidesByProduct = DB::table('panduan_penggunaan')
+            ->orderBy('id_panduan')
+            ->get()
+            ->keyBy('id_produk');
 
         $categories = [];
         foreach ($categoriesRaw as $idx => $c) {
-            $meta = $catMeta[(string) $c->id] ?? [];
-            $catKey = (string) ($meta['catKey'] ?? $c->name);
-            $prodCount = $productsRaw->filter(function (Product $p) use ($c, $catKey): bool {
-                $spec = $p->specifications ?? [];
+            $meta = self::CURATED_CATEGORY_META[$c->nama_kategori] ?? null;
+            $catKey = $meta['id'] ?? $c->nama_kategori;
+            $prodCount = $productsRaw->filter(function (object $p) use ($c, $catKey): bool {
+                $spec = json_decode((string) $p->spesifikasi, true) ?: [];
 
-                return $p->category_id === $c->id || ($spec['categoryKey'] ?? null) === $catKey;
+                return (int) $p->id_kategori === (int) $c->id_kategori || ($spec['categoryKey'] ?? null) === $catKey;
             })->count();
 
             $categories[] = [
-                'dbId' => $c->id,
+                'dbId' => (int) $c->id_kategori,
                 'id' => $catKey,
-                'code' => (string) ($meta['code'] ?? ('GR-CAT//0'.($idx + 1))),
-                'elev' => (string) ($meta['elev'] ?? 'ALL-TERRAIN'),
-                'name' => $c->name,
+                'code' => $meta['code'] ?? ('GR-CAT//'.str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT)),
+                'elev' => $meta['elev'] ?? 'ALL-TERRAIN',
+                'name' => $c->nama_kategori,
                 'count' => $prodCount,
-                'tag' => (string) ($meta['tag'] ?? 'OUTDOOR GEAR'),
-                'img' => $c->image_path ?: '/images/products/tenda/1-tenda-1.jpg',
-                'desc' => $c->description ?: 'Perlengkapan ekspedisi outdoor terkurasi.',
+                'tag' => $meta['tag'] ?? 'OUTDOOR GEAR',
+                'img' => $meta['img'] ?? '/images/products/tenda/1-tenda-1.jpg',
+                'desc' => $c->deskripsi ?: 'Perlengkapan ekspedisi outdoor terkurasi.',
             ];
         }
 
         $products = [];
-        foreach ($productsRaw as $idx => $p) {
-            $spec = is_array($p->specifications) ? $p->specifications : [];
-            $catMetaEntry = $p->category_id ? ($catMeta[(string) $p->category_id] ?? []) : [];
-            $catKey = (string) ($catMetaEntry['catKey'] ?? $spec['categoryKey'] ?? $p->category?->name ?? 'Tenda');
+        $productById = [];
+        foreach ($productsRaw as $p) {
+            $spec = json_decode((string) $p->spesifikasi, true) ?: [];
+            $catMeta = $p->nama_kategori ? (self::CURATED_CATEGORY_META[$p->nama_kategori] ?? null) : null;
+            $catKey = (string) ($catMeta['id'] ?? $spec['categoryKey'] ?? $p->nama_kategori ?? 'Tenda');
 
-            $sizeOptions = [];
-            foreach ($p->variants as $v) {
-                $sizeOptions[] = [
-                    'variantId' => $v->id,
-                    'label' => $v->name,
-                    'stock' => max(0, (int) $v->stock_quantity),
-                ];
-            }
+            $sizeOptions = $this->parseSizeOptions($p->opsi_ukuran, $spec['sizeOptions'] ?? null);
             if (empty($sizeOptions)) {
-                $sizeOptions[] = [
-                    'variantId' => null,
-                    'label' => 'All-Size',
-                    'stock' => 0,
-                ];
+                $sizeOptions = [['variantId' => 1, 'label' => 'All-Size', 'stock' => max(0, (int) $p->stok)]];
             }
 
             $totalAvail = array_sum(array_column($sizeOptions, 'stock'));
@@ -522,17 +735,19 @@ class WebFiksDatabaseService
                 $defaultSize = $sizeOptions[0]['label'];
             }
 
-            $rentPrice = (int) round((float) $p->rental_price_per_day);
-            $buyPrice = (int) round((float) ($p->sale_price ?: ($rentPrice * 16)));
-            $img = $p->thumbnail_path ?: '/images/products/tenda/1-tenda-1.jpg';
+            $rentPrice = (int) round((float) $p->harga_sewa);
+            $buyPrice = (int) round((float) ($p->harga_jual ?: ($rentPrice * 16)));
+            $img = $p->foto_produk ?: '/images/products/tenda/1-tenda-1.jpg';
             $gallery = ! empty($spec['gallery']) && is_array($spec['gallery']) ? $spec['gallery'] : [$img];
+            $guide = $guidesByProduct->get($p->id_produk);
+            $guideSteps = $guide ? (json_decode((string) $guide->langkah_pemasangan, true) ?: []) : [];
 
-            $products[] = [
-                'id' => $p->id,
-                'serial' => (string) ($spec['serial'] ?? ('GR-EQ//'.str_pad((string) $p->id, 2, '0', STR_PAD_LEFT))),
-                'brand' => (string) ($p->brand ?: 'GEARORA'),
+            $prodEntry = [
+                'id' => (int) $p->id_produk,
+                'serial' => (string) ($p->kode_seri ?: ('GR-EQ//'.str_pad((string) $p->id_produk, 2, '0', STR_PAD_LEFT))),
+                'brand' => (string) ($p->merek ?: 'GEARORA'),
                 'elevGrade' => (string) ($spec['elevGrade'] ?? '3.000M · EXPEDITION GRADE'),
-                'name' => $p->name,
+                'name' => $p->nama_produk,
                 'category' => $catKey,
                 'rentPrice' => $rentPrice,
                 'buyPrice' => $buyPrice,
@@ -546,166 +761,241 @@ class WebFiksDatabaseService
                 'sizeOptions' => $sizeOptions,
                 'defaultSize' => $defaultSize,
                 'size' => 'Opsi Size: '.implode(' · ', array_map(fn (array $s) => "{$s['label']} ({$s['stock']})", $sizeOptions)),
-                'condition' => (string) ($spec['condition'] ?? 'Baik · Lulus Inspeksi Basecamp'),
+                'condition' => (string) ($p->kondisi ?: 'Baik · Lulus Inspeksi Basecamp'),
                 'img' => $img,
                 'gallery' => $gallery,
-                'specs' => (string) ($spec['specs'] ?? $p->description ?? 'Standar ekspedisi Gearora.'),
-                'guideTitle' => (string) ($spec['guideTitle'] ?? ('Panduan Penggunaan '.$p->name)),
-                'guideTime' => (string) ($spec['guideTime'] ?? '± 5 Menit Persiapan'),
-                'guideSteps' => ! empty($spec['guideSteps']) && is_array($spec['guideSteps']) ? $spec['guideSteps'] : [
+                'specs' => (string) ($spec['specs'] ?? $p->deskripsi ?? 'Standar ekspedisi Gearora.'),
+                'guideTitle' => (string) ($guide?->judul ?? ('Panduan Penggunaan '.$p->nama_produk)),
+                'guideTime' => (string) ($guide?->estimasi_waktu ?? '± 5 Menit Persiapan'),
+                'guideSteps' => ! empty($guideSteps) ? $guideSteps : [
                     ['step' => '01 · Pemeriksaan Awal', 'desc' => 'Pastikan seluruh komponen lengkap sebelum digunakan di lapangan.'],
                     ['step' => '02 · Pemasangan Standar', 'desc' => 'Ikuti prosedur pemasangan sesuai spesifikasi teknis perlengkapan.'],
                 ],
-                'guideWarning' => (string) ($spec['guideWarning'] ?? 'Bersihkan dan keringkan perlengkapan sebelum dikembalikan ke basecamp.'),
+                'guideWarning' => (string) ($guide?->catatan_perawatan ?? 'Bersihkan dan keringkan perlengkapan sebelum dikembalikan ke basecamp.'),
             ];
+
+            $products[] = $prodEntry;
+            $productById[(int) $p->id_produk] = $prodEntry;
         }
 
-        // Users & Customers
-        $allUsers = User::query()->with('roles')->orderBy('id')->get();
+        // Users & Pelanggan
+        $allUsers = DB::table('users')->orderBy('id_user')->get();
+        $pelangganByUserId = DB::table('pelanggan')->get()->keyBy('id_user');
         $adminUsers = [];
         $adminCustomers = [];
 
         foreach ($allUsers as $u) {
-            $protoRole = $this->userToProtoRole($u);
+            $protoRole = $this->normalizeRole((string) $u->role);
             $adminUsers[] = [
-                'id' => $u->id,
-                'name' => $u->name,
+                'id' => (int) $u->id_user,
+                'name' => $u->nama_lengkap,
                 'email' => $u->email,
                 'role' => $protoRole,
-                'active' => (bool) $u->is_active,
+                'active' => (bool) $u->status_aktif,
             ];
 
             if ($protoRole === 'pelanggan') {
-                $cMeta = $custMeta[(string) $u->id] ?? [];
+                $pel = $pelangganByUserId->get($u->id_user);
                 $adminCustomers[] = [
-                    'id' => $u->id,
-                    'name' => $u->name,
+                    'id' => (int) $u->id_user,
+                    'name' => $u->nama_lengkap,
                     'email' => $u->email,
-                    'hp' => $u->phone ?: '0812-3456-7890',
-                    'address' => $u->address ?: 'Purwokerto, Banyumas',
-                    'ktpStatus' => (string) ($cMeta['ktpStatus'] ?? 'KTP Terverifikasi'),
+                    'hp' => $u->no_hp ?: '0812-3456-7890',
+                    'address' => $pel?->alamat ?: 'Purwokerto, Banyumas',
+                    'ktpStatus' => $pel?->status_verifikasi ?: 'KTP Terverifikasi',
                 ];
             }
         }
 
-        // Rental Orders
-        $ordersRaw = RentalOrder::query()
-            ->with(['customer', 'items.product'])
-            ->orderByDesc('id')
+        // Pemesanan (Sewa & Beli)
+        $ordersRaw = DB::table('pemesanan')
+            ->join('pelanggan', 'pemesanan.id_pelanggan', '=', 'pelanggan.id_pelanggan')
+            ->join('users', 'pelanggan.id_user', '=', 'users.id_user')
+            ->select([
+                'pemesanan.*',
+                'pelanggan.id_user',
+                'users.nama_lengkap as customer_name',
+            ])
+            ->orderByDesc('pemesanan.id_pemesanan')
             ->get();
 
+        $detailsGrouped = DB::table('detail_pemesanan')
+            ->leftJoin('produk', 'detail_pemesanan.id_produk', '=', 'produk.id_produk')
+            ->select([
+                'detail_pemesanan.*',
+                'produk.nama_produk',
+                'produk.merek',
+                'produk.foto_produk',
+                'produk.harga_sewa',
+            ])
+            ->get()
+            ->groupBy('id_pemesanan');
+
+        $paymentsRaw = DB::table('pembayaran')
+            ->join('pemesanan', 'pembayaran.id_pemesanan', '=', 'pemesanan.id_pemesanan')
+            ->join('pelanggan', 'pemesanan.id_pelanggan', '=', 'pelanggan.id_pelanggan')
+            ->join('users', 'pelanggan.id_user', '=', 'users.id_user')
+            ->select([
+                'pembayaran.*',
+                'pemesanan.kode_pemesanan',
+                'pemesanan.total_harga',
+                'users.nama_lengkap as customer_name',
+            ])
+            ->orderByDesc('pembayaran.id_pembayaran')
+            ->get();
+
+        $paidSumByOrder = [];
+        $methodByOrder = [];
+        foreach ($paymentsRaw as $pm) {
+            $paidSumByOrder[(int) $pm->id_pemesanan] = ($paidSumByOrder[(int) $pm->id_pemesanan] ?? 0) + (int) round((float) $pm->jumlah_bayar);
+            $methodByOrder[(int) $pm->id_pemesanan] ??= $pm->metode_pembayaran;
+        }
+
+        $returnsByDetailId = DB::table('pengembalian')->get()->keyBy('id_detail');
+
         $adminOrders = [];
+        $ownerSales = [];
+
         foreach ($ordersRaw as $o) {
-            $meta = json_decode((string) $o->notes, true) ?: [];
-            $firstItem = $o->items->first();
-            $statusLabel = (string) ($meta['protoStatus'] ?? $this->enumOrderStatusToProto($o->order_status));
-            $totalInt = (int) round((float) $o->total);
-            $dpInt = (int) round((float) ($o->deposit_total ?: ($totalInt * 0.5)));
-            $startFmt = $o->start_date ? $o->start_date->format('d M') : '26 Nov';
-            $endFmt = $o->end_date ? $o->end_date->format('d M Y') : '28 Nov 2026';
+            $details = $detailsGrouped->get($o->id_pemesanan, collect());
+            $firstDet = $details->first();
+            $codeDisplay = str_starts_with($o->kode_pemesanan, '#') ? $o->kode_pemesanan : '#'.$o->kode_pemesanan;
+            $totalInt = (int) round((float) $o->total_harga);
 
-            $itemsSummary = (string) ($meta['itemsSummary'] ?? '');
-            if ($itemsSummary === '' && $o->items->isNotEmpty()) {
-                $itemsSummary = $o->items->map(function (RentalOrderItem $it): string {
-                    $sz = $it->variant_name_snapshot ? " (Size {$it->variant_name_snapshot})" : '';
+            $itemsSummary = $details->map(function (object $d): string {
+                $sz = $d->ukuran_dipilih ? " (Size {$d->ukuran_dipilih})" : '';
 
-                    return "{$it->quantity}x {$it->product_name_snapshot}{$sz}";
-                })->implode(', ');
+                return "{$d->jumlah}x ".($d->nama_produk ?: 'Perlengkapan Outdoor').$sz;
+            })->implode(', ');
+
+            if (strcasecmp($o->jenis_pemesanan, 'Beli') === 0) {
+                $ownerSales[] = [
+                    'id' => (int) $o->id_pemesanan,
+                    'no' => $codeDisplay,
+                    'date' => Carbon::parse($o->tanggal_pemesanan)->format('d M Y'),
+                    'buyer' => $o->customer_name ?: 'Pelanggan Gearora',
+                    'item' => $itemsSummary ?: '1x Perlengkapan Outdoor',
+                    'brand' => $firstDet?->merek ?: 'GEARORA',
+                    'qty' => max(1, (int) ($firstDet?->jumlah ?? 1)),
+                    'total' => $totalInt,
+                    'method' => $methodByOrder[(int) $o->id_pemesanan] ?? 'QRIS Instant',
+                    'status' => 'Lunas',
+                ];
+
+                continue;
             }
 
-            $codeDisplay = str_starts_with($o->order_code, '#') ? $o->order_code : '#'.$o->order_code;
+            $startDate = $o->tanggal_mulai_sewa ? Carbon::parse($o->tanggal_mulai_sewa) : Carbon::parse('2026-11-26');
+            $endDate = $o->tanggal_akhir_sewa ? Carbon::parse($o->tanggal_akhir_sewa) : Carbon::parse('2026-11-28');
+            $days = max(1, (int) $startDate->diffInDays($endDate));
+            $dpInt = (int) round((float) ($o->uang_jaminan ?: ($totalInt * 0.5)));
+            $paidAmt = $paidSumByOrder[(int) $o->id_pemesanan] ?? $dpInt;
+            $ret = $firstDet ? $returnsByDetailId->get($firstDet->id_detail) : null;
+
+            $payStatus = $o->status_pemesanan === 'Selesai' || $paidAmt >= $totalInt
+                ? 'Lunas 100%'
+                : 'Jaminan 50% Masuk';
 
             $adminOrders[] = [
-                'id' => $o->id,
+                'id' => (int) $o->id_pemesanan,
                 'no' => $codeDisplay,
-                'customerId' => $o->customer_id,
-                'cust' => $o->customer?->name ?? 'Pelanggan Gearora',
-                'startDate' => $o->start_date?->toDateString() ?? '2026-11-26',
-                'endDate' => $o->end_date?->toDateString() ?? '2026-11-28',
-                'dates' => "{$startFmt} – {$endFmt}",
-                'days' => max(1, (int) $o->duration_days),
+                'customerId' => (int) $o->id_user,
+                'cust' => $o->customer_name ?: 'Pelanggan Gearora',
+                'startDate' => $startDate->toDateString(),
+                'endDate' => $endDate->toDateString(),
+                'dates' => $startDate->format('d M').' – '.$endDate->format('d M Y'),
+                'days' => $days,
                 'items' => $itemsSummary ?: '1x Perlengkapan Outdoor',
-                'productId' => $firstItem?->product_id ?? ($products[0]['id'] ?? 1),
-                'productImg' => $firstItem?->product?->thumbnail_path ?: '/images/products/tenda/1-tenda-1.jpg',
-                'sizeLabel' => $firstItem?->variant_name_snapshot ?: 'All-Size',
-                'qty' => max(1, (int) ($firstItem?->quantity ?? 1)),
-                'dailyRate' => (int) ($meta['dailyRate'] ?? round((float) ($firstItem?->rental_price_snapshot ?? 50000))),
+                'productId' => (int) ($firstDet?->id_produk ?? ($products[0]['id'] ?? 1)),
+                'productImg' => $firstDet?->foto_produk ?: '/images/products/tenda/1-tenda-1.jpg',
+                'sizeLabel' => $firstDet?->ukuran_dipilih ?: 'All-Size',
+                'qty' => max(1, (int) ($firstDet?->jumlah ?? 1)),
+                'dailyRate' => (int) round((float) ($firstDet?->harga_satuan ?? 50000)),
                 'total' => $totalInt,
                 'dp50' => $dpInt,
-                'paidAmount' => (int) ($meta['paidAmount'] ?? $dpInt),
-                'payStatus' => (string) ($meta['payStatus'] ?? 'Jaminan 50% Masuk'),
-                'status' => $statusLabel,
-                'lateDays' => (int) ($meta['lateDays'] ?? 0),
-                'condFee' => (int) ($meta['condFee'] ?? 0),
+                'paidAmount' => $paidAmt,
+                'payStatus' => $payStatus,
+                'status' => $o->status_pemesanan,
+                'lateDays' => (int) ($ret?->hari_terlambat ?? 0),
+                'condFee' => (int) round((float) ($ret?->biaya_kondisi ?? 0)),
             ];
         }
 
-        // Payments
-        $paymentsRaw = Payment::query()->with(['order.customer'])->orderByDesc('id')->get();
         $adminPayments = [];
         foreach ($paymentsRaw as $pm) {
-            $pMeta = json_decode((string) $pm->customer_note, true) ?: [];
-            $ordCode = $pm->order ? (str_starts_with($pm->order->order_code, '#') ? $pm->order->order_code : '#'.$pm->order->order_code) : '#GR-2026';
+            $ordCode = str_starts_with($pm->kode_pemesanan, '#') ? $pm->kode_pemesanan : '#'.$pm->kode_pemesanan;
             $adminPayments[] = [
-                'id' => $pm->id,
+                'id' => (int) $pm->id_pembayaran,
                 'orderNo' => $ordCode,
-                'cust' => $pm->order?->customer?->name ?? 'Pelanggan Gearora',
-                'totalRent' => (int) round((float) ($pm->order?->total ?? $pm->amount)),
-                'type' => (string) ($pMeta['typeLabel'] ?? ($pm->deposit_amount > 0 ? 'Jaminan Awal (50%)' : 'Pelunasan Sewa')),
-                'amount' => (int) round((float) $pm->amount),
-                'method' => (string) ($pMeta['methodLabel'] ?? $this->enumMethodToProto($pm->method)),
-                'status' => (string) ($pMeta['statusLabel'] ?? ($pm->status === PaymentStatus::Verified ? 'Lunas' : 'Menunggu')),
+                'cust' => $pm->customer_name ?: 'Pelanggan Gearora',
+                'totalRent' => (int) round((float) $pm->total_harga),
+                'type' => $pm->jenis_pembayaran,
+                'amount' => (int) round((float) $pm->jumlah_bayar),
+                'method' => $pm->metode_pembayaran,
+                'status' => $pm->status_pembayaran,
             ];
         }
 
-        // Sales Orders
-        $salesRaw = SalesOrder::query()->with(['customer', 'items.product'])->orderByDesc('id')->get();
-        $ownerSales = [];
-        foreach ($salesRaw as $so) {
-            $sMeta = json_decode((string) $so->notes, true) ?: [];
-            $firstIt = $so->items->first();
-            $codeSale = str_starts_with($so->order_code, '#') ? $so->order_code : '#'.$so->order_code;
-            $ownerSales[] = [
-                'id' => $so->id,
-                'no' => $codeSale,
-                'date' => (string) ($sMeta['dateLabel'] ?? $so->created_at?->format('d M Y') ?? now()->format('d M Y')),
-                'buyer' => (string) ($sMeta['buyerLabel'] ?? $so->customer?->name ?? 'Pelanggan Gearora'),
-                'item' => (string) ($sMeta['itemSummary'] ?? ($firstIt ? "{$firstIt->quantity}x {$firstIt->product_name_snapshot} (Size {$firstIt->variant_name_snapshot})" : 'Unit Baru')),
-                'brand' => (string) ($sMeta['brand'] ?? $firstIt?->product?->brand ?? 'GEARORA'),
-                'qty' => max(1, (int) ($firstIt?->quantity ?? 1)),
-                'total' => (int) $so->total,
-                'method' => (string) ($sMeta['methodLabel'] ?? 'QRIS Instant'),
-                'status' => (string) ($sMeta['statusLabel'] ?? 'Lunas'),
-            ];
-        }
+        // Stock Logs
+        $logsRaw = DB::table('stok_barang')
+            ->leftJoin('produk', 'stok_barang.id_produk', '=', 'produk.id_produk')
+            ->select(['stok_barang.*', 'produk.nama_produk'])
+            ->orderByDesc('stok_barang.id_stok')
+            ->limit(30)
+            ->get();
 
-        // Stock Movements
-        $logsRaw = StockMovement::query()->with('variant.product')->orderByDesc('id')->limit(30)->get();
         $stockLogs = [];
         foreach ($logsRaw as $lg) {
-            $tag = $lg->status_after ?: match ($lg->type) {
-                StockMovementType::RentalReturn, StockMovementType::Addition => '+STOK KEMBALI',
-                StockMovementType::RentalOut => '-DISEWA',
-                StockMovementType::Sale => '-TERJUAL',
-                default => 'UPDATE STOK',
+            $jenis = strtoupper((string) $lg->jenis_perubahan);
+            $tag = match ($jenis) {
+                'KEMBALI', 'MASUK' => '+STOK KEMBALI',
+                'DISEWA' => '-DISEWA',
+                'TERJUAL' => '-TERJUAL',
+                'SERVIS' => 'PERLU SERVIS',
+                default => $jenis,
             };
-            $color = match ($lg->type) {
-                StockMovementType::RentalReturn, StockMovementType::Addition => 'text-emerald-300',
-                StockMovementType::Damage, StockMovementType::Lost => 'text-red-300',
+            $color = match ($jenis) {
+                'KEMBALI', 'MASUK', 'PRODUK BARU' => 'text-emerald-300',
+                'SERVIS' => 'text-red-300',
                 default => 'text-amber-300',
             };
             $stockLogs[] = [
-                'id' => $lg->id,
+                'id' => (int) $lg->id_stok,
                 'tag' => $tag,
                 'color' => $color,
-                'time' => $lg->created_at ? $lg->created_at->format('d M H:i') : 'Baru saja',
-                'text' => $lg->reason ?: (($lg->variant?->product?->name ?? 'Produk')." stok: {$lg->quantity_before} → {$lg->quantity_after}"),
+                'time' => $lg->tanggal_perubahan ? Carbon::parse($lg->tanggal_perubahan)->format('d M H:i') : 'Baru saja',
+                'text' => $lg->keterangan ?: (($lg->nama_produk ?: 'Produk')." ({$lg->ukuran_terkait})"),
+            ];
+        }
+
+        // Aturan Rekomendasi
+        $rulesRaw = DB::table('aturan_rekomendasi')->orderByDesc('id_aturan')->get();
+        $ruleDetailsGrouped = DB::table('detail_rekomendasi')
+            ->leftJoin('produk', 'detail_rekomendasi.id_produk', '=', 'produk.id_produk')
+            ->select(['detail_rekomendasi.*', 'produk.nama_produk'])
+            ->get()
+            ->groupBy('id_aturan');
+
+        $rekomRules = [];
+        foreach ($rulesRaw as $r) {
+            $items = $ruleDetailsGrouped->get($r->id_aturan, collect());
+            $gearSummary = $items->map(function (object $d): string {
+                $sz = $d->ukuran_disarankan ? " (Size {$d->ukuran_disarankan})" : '';
+
+                return "{$d->jumlah_per_orang}x ".($d->nama_produk ?: 'Gear Outdoor').$sz;
+            })->implode(', ');
+
+            $rekomRules[] = [
+                'id' => (int) $r->id_aturan,
+                'title' => $r->nama_paket,
+                'gear' => $gearSummary !== '' ? $gearSummary : ($r->tujuan_kegiatan ?: 'Paket Ekspedisi Gearora'),
             ];
         }
 
         $profileUser = $currentUser
-            ?? User::query()->where('email', '541251139@student.smktelkom-pwt.sch.id')->first()
-            ?? User::query()->first();
+            ?? DB::table('users')->where('email', '541251139@student.smktelkom-pwt.sch.id')->first()
+            ?? DB::table('users')->first();
+        $profilePel = $profileUser ? $pelangganByUserId->get($profileUser->id_user) : null;
 
         return [
             'categories' => $categories,
@@ -715,89 +1005,198 @@ class WebFiksDatabaseService
             'payments' => $adminPayments,
             'sales' => $ownerSales,
             'stockLogs' => $stockLogs,
-            'rekomRules' => array_values($rekomRules),
+            'rekomRules' => $rekomRules,
             'users' => $adminUsers,
             'currentProfile' => $profileUser ? [
-                'id' => $profileUser->id,
-                'name' => $profileUser->name,
+                'id' => (int) $profileUser->id_user,
+                'name' => $profileUser->nama_lengkap,
                 'email' => $profileUser->email,
-                'phone' => $profileUser->phone ?: '0812-3456-7890',
-                'address' => $profileUser->address ?: 'Jl. DI Panjaitan, Purwokerto Selatan',
-                'role' => $this->userToProtoRole($profileUser),
+                'phone' => $profileUser->no_hp ?: '0812-3456-7890',
+                'address' => $profilePel?->alamat ?: 'Jl. DI Panjaitan, Purwokerto Selatan',
+                'role' => $this->normalizeRole((string) $profileUser->role),
             ] : null,
         ];
     }
 
-    public function protoRoleToEnum(string $protoRole): RoleName
+    public function resolveUserFromSession(Request $request, bool $fallbackToDefault = false): ?object
     {
-        return match ($protoRole) {
-            'admin' => RoleName::Admin,
-            'petugas_gudang', 'gudang', 'warehouse_staff' => RoleName::WarehouseStaff,
-            'pemilik_usaha', 'owner' => RoleName::Owner,
-            default => RoleName::Customer,
+        $sessionUserId = $request->session()->get('webfiks_user_id');
+        if ($sessionUserId) {
+            $found = DB::table('users')->where('id_user', (int) $sessionUserId)->first();
+            if ($found) {
+                return $found;
+            }
+        }
+
+        if (! $fallbackToDefault) {
+            return null;
+        }
+
+        return DB::table('users')->where('email', '541251139@student.smktelkom-pwt.sch.id')->first()
+            ?? DB::table('users')->first();
+    }
+
+    public function ensurePelangganRowForUser(int $idUser): int
+    {
+        $existing = DB::table('pelanggan')->where('id_user', $idUser)->first();
+        if ($existing) {
+            return (int) $existing->id_pelanggan;
+        }
+
+        return (int) DB::table('pelanggan')->insertGetId([
+            'id_user' => $idUser,
+            'alamat' => 'Purwokerto, Banyumas',
+            'status_verifikasi' => 'KTP Terverifikasi',
+        ]);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>|null  $fallback
+     * @return array<int, array{variantId:int, label:string, stock:int}>
+     */
+    public function parseSizeOptions(?string $opsiUkuran, ?array $fallback = null): array
+    {
+        $parsed = [];
+        if (is_string($opsiUkuran) && trim($opsiUkuran) !== '') {
+            $chunks = array_filter(array_map('trim', explode('|', $opsiUkuran)));
+            foreach (array_values($chunks) as $idx => $chunk) {
+                $pos = strrpos($chunk, ':');
+                if ($pos === false) {
+                    $parsed[] = ['variantId' => $idx + 1, 'label' => $chunk, 'stock' => 0];
+                } else {
+                    $label = trim(substr($chunk, 0, $pos)) ?: 'All-Size';
+                    $stock = max(0, (int) trim(substr($chunk, $pos + 1)));
+                    $parsed[] = ['variantId' => $idx + 1, 'label' => $label, 'stock' => $stock];
+                }
+            }
+        }
+
+        if (! empty($parsed)) {
+            return $parsed;
+        }
+
+        if (is_array($fallback) && ! empty($fallback)) {
+            $out = [];
+            foreach (array_values($fallback) as $idx => $item) {
+                $out[] = [
+                    'variantId' => $idx + 1,
+                    'label' => trim((string) ($item['label'] ?? 'All-Size')) ?: 'All-Size',
+                    'stock' => max(0, (int) ($item['stock'] ?? 0)),
+                ];
+            }
+
+            return $out;
+        }
+
+        return [];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $sizeOptions
+     */
+    public function formatSizeOptions(array $sizeOptions): string
+    {
+        $parts = array_map(
+            fn (array $s) => trim((string) ($s['label'] ?? 'All-Size')).':'.max(0, (int) ($s['stock'] ?? 0)),
+            array_values($sizeOptions),
+        );
+
+        return $this->clip(implode(' | ', $parts), 100);
+    }
+
+    public function seedDetailRekomendasiFromGearText(int $idAturan, string $gearText, bool $fallbackToFirst = true): void
+    {
+        $products = DB::table('produk')->select(['id_produk', 'nama_produk', 'opsi_ukuran'])->get();
+        $inserted = false;
+
+        foreach (array_filter(array_map('trim', explode(',', $gearText))) as $itemStr) {
+            $qty = 1;
+            if (preg_match('/^(\d+)\s*x\s+(.+)$/i', $itemStr, $m)) {
+                $qty = max(1, (int) $m[1]);
+                $itemBody = trim($m[2]);
+            } else {
+                $itemBody = $itemStr;
+            }
+
+            $sizeHint = '';
+            if (preg_match('/\((?:Size\s*)?([^)]+)\)\s*$/i', $itemBody, $sm)) {
+                $sizeHint = trim($sm[1]);
+                $nameHint = trim(substr($itemBody, 0, -strlen($sm[0])));
+            } else {
+                $nameHint = $itemBody;
+            }
+
+            $matched = $products->first(function (object $p) use ($nameHint): bool {
+                $pLower = strtolower($p->nama_produk);
+                $hLower = strtolower($nameHint);
+
+                return $hLower !== '' && (str_contains($pLower, $hLower) || str_contains($hLower, $pLower));
+            });
+
+            if ($matched) {
+                $sizes = $this->parseSizeOptions($matched->opsi_ukuran);
+                $chosenSize = $sizeHint !== '' ? $sizeHint : ($sizes[0]['label'] ?? 'All-Size');
+                DB::table('detail_rekomendasi')->insert([
+                    'id_aturan' => $idAturan,
+                    'id_produk' => $matched->id_produk,
+                    'ukuran_disarankan' => $this->clip($chosenSize, 30),
+                    'jumlah_per_orang' => $qty,
+                ]);
+                $inserted = true;
+            }
+        }
+
+        if (! $inserted && $fallbackToFirst && $products->isNotEmpty()) {
+            $first = $products->first();
+            $sizes = $this->parseSizeOptions($first->opsi_ukuran);
+            DB::table('detail_rekomendasi')->insert([
+                'id_aturan' => $idAturan,
+                'id_produk' => $first->id_produk,
+                'ukuran_disarankan' => $this->clip((string) ($sizes[0]['label'] ?? 'All-Size'), 30),
+                'jumlah_per_orang' => 1,
+            ]);
+        }
+    }
+
+    public function normalizeRole(string $role): string
+    {
+        return match (strtolower(trim($role))) {
+            'admin' => 'admin',
+            'petugas_gudang', 'gudang', 'warehouse_staff' => 'petugas_gudang',
+            'pemilik_usaha', 'owner' => 'pemilik_usaha',
+            default => 'pelanggan',
         };
     }
 
-    public function userToProtoRole(User $user): string
+    public function uiRoleFor(string $protoRole): string
     {
-        if ($user->hasRole(RoleName::Admin)) {
-            return 'admin';
-        }
-        if ($user->hasRole(RoleName::WarehouseStaff)) {
-            return 'petugas_gudang';
-        }
-        if ($user->hasRole(RoleName::Owner)) {
-            return 'pemilik_usaha';
-        }
-
-        return 'pelanggan';
-    }
-
-    public function protoOrderStatusToEnum(string $status): RentalOrderStatus
-    {
-        return match ($status) {
-            'Dikonfirmasi' => RentalOrderStatus::Confirmed,
-            'Disiapkan' => RentalOrderStatus::ReadyForPickup,
-            'Disewa' => RentalOrderStatus::PickedUp,
-            'Dikembalikan' => RentalOrderStatus::Returned,
-            'Selesai' => RentalOrderStatus::Completed,
-            'Ditolak', 'Dibatalkan' => RentalOrderStatus::Cancelled,
-            default => RentalOrderStatus::PendingPayment,
+        return match ($this->normalizeRole($protoRole)) {
+            'admin' => 'admin',
+            'petugas_gudang' => 'gudang',
+            'pemilik_usaha' => 'owner',
+            default => 'customer',
         };
     }
 
-    public function enumOrderStatusToProto(RentalOrderStatus $status): string
+    public function uniqueUsername(string $email, string $name): string
     {
-        return match ($status) {
-            RentalOrderStatus::Confirmed => 'Dikonfirmasi',
-            RentalOrderStatus::ReadyForPickup => 'Disiapkan',
-            RentalOrderStatus::PickedUp => 'Disewa',
-            RentalOrderStatus::Returned => 'Dikembalikan',
-            RentalOrderStatus::Completed => 'Selesai',
-            RentalOrderStatus::Cancelled => 'Dibatalkan',
-            default => 'Diajukan',
-        };
-    }
+        $base = strtolower(explode('@', $email)[0] ?: Str::slug($name, '_'));
+        $base = preg_replace('/[^a-z0-9._-]/', '', $base) ?: 'user';
+        $base = substr($base, 0, 42);
+        $candidate = $base;
+        $counter = 1;
 
-    public function protoMethodToEnum(string $method): PaymentMethod
-    {
-        $lower = strtolower($method);
-        if (str_contains($lower, 'qris') || str_contains($lower, 'midtrans')) {
-            return PaymentMethod::Midtrans;
-        }
-        if (str_contains($lower, 'tunai') || str_contains($lower, 'cash')) {
-            return PaymentMethod::Cash;
+        while (DB::table('users')->where('username', $candidate)->exists()) {
+            $suffix = '_'.$counter;
+            $candidate = substr($base, 0, 50 - strlen($suffix)).$suffix;
+            $counter++;
         }
 
-        return PaymentMethod::Transfer;
+        return $candidate;
     }
 
-    public function enumMethodToProto(PaymentMethod $method): string
+    public function clip(string $value, int $max): string
     {
-        return match ($method) {
-            PaymentMethod::Midtrans => 'QRIS',
-            PaymentMethod::Cash => 'Tunai di Basecamp',
-            PaymentMethod::Transfer => 'Transfer BCA',
-        };
+        return mb_substr(trim($value), 0, $max, 'UTF-8');
     }
 }
