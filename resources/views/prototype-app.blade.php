@@ -74,22 +74,16 @@
     /* Unslop Quiet Surfaces */
     .apple-glass-hero {
       background: rgba(248, 246, 238, 0.94);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
       border: 1px solid #D9C9B2;
       box-shadow: 0 2px 8px rgba(46, 58, 47, 0.06);
     }
     .apple-glass-scrolled {
       background: rgba(248, 246, 238, 0.96);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
       border: 1px solid #D9C9B2;
       box-shadow: 0 2px 10px rgba(46, 58, 47, 0.06);
     }
     .apple-glass-dark {
       background: rgba(34, 43, 35, 0.92);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(217, 201, 178, 0.25);
       box-shadow: 0 12px 32px rgba(20, 26, 21, 0.35);
     }
@@ -669,40 +663,36 @@
       background-color: #F8F6EE;
     }
     .apple-glass-hero {
-      background: rgba(30, 42, 32, 0.42);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      background: rgba(30, 42, 32, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(248, 246, 238, 0.26);
-      box-shadow: 0 14px 36px -10px rgba(12, 19, 14, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      box-shadow: 0 10px 24px -10px rgba(12, 19, 14, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24);
     }
     .apple-glass-scrolled {
-      background: rgba(248, 246, 238, 0.78);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      background: rgba(248, 246, 238, 0.90);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(217, 201, 178, 0.88);
-      box-shadow: 0 14px 36px -10px rgba(46, 58, 47, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      box-shadow: 0 10px 24px -10px rgba(46, 58, 47, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.75);
     }
     .apple-glass-dark {
-      background: rgba(30, 40, 31, 0.68);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      background: rgba(30, 40, 31, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(248, 246, 238, 0.20);
-      box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      box-shadow: 0 14px 32px -14px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
     /* Reusable Glassmorphism Panels & Buttons */
     .gr-glass-panel-light {
-      background: rgba(255, 255, 255, 0.64);
-      backdrop-filter: blur(20px) saturate(150%);
-      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      background: rgba(255, 255, 255, 0.86);
       border: 1px solid rgba(217, 201, 178, 0.85);
-      box-shadow: 0 16px 36px -14px rgba(46, 58, 47, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      box-shadow: 0 12px 28px -14px rgba(46, 58, 47, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
     }
     .gr-glass-panel-dark {
-      background: rgba(248, 246, 238, 0.10);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      background: rgba(24, 33, 25, 0.78);
       border: 1px solid rgba(248, 246, 238, 0.22);
-      box-shadow: 0 18px 40px -14px rgba(10, 16, 11, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      box-shadow: 0 14px 30px -14px rgba(10, 16, 11, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.20);
     }
 
     /* =======================================================================
@@ -724,87 +714,58 @@
       background:
         linear-gradient(
           148deg,
-          rgba(255, 255, 255, 0.52) 0%,
-          rgba(255, 255, 255, 0.20) 36%,
-          rgba(248, 246, 238, 0.14) 64%,
-          rgba(255, 255, 255, 0.42) 100%
-        ),
-        rgba(255, 252, 245, 0.22);
-      -webkit-backdrop-filter: blur(18px) saturate(175%);
-      backdrop-filter: blur(18px) saturate(175%);
+          rgba(255, 255, 255, 0.92) 0%,
+          rgba(250, 248, 242, 0.88) 64%,
+          rgba(255, 255, 255, 0.95) 100%
+        );
+      contain: layout style;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 420px;
       box-shadow:
-        inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.98),
-        inset -1.5px -1.5px 0 rgba(255, 255, 255, 0.46),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-        inset 0 22px 44px -18px rgba(255, 255, 255, 0.72),
-        inset 0 -32px 60px -28px rgba(107, 127, 91, 0.18),
-        0 26px 56px -24px rgba(36, 48, 37, 0.22),
-        0 6px 16px -6px rgba(36, 48, 37, 0.08);
+        inset 1px 1px 0 rgba(255, 255, 255, 0.95),
+        0 14px 32px -18px rgba(36, 48, 37, 0.16);
       transform: perspective(1100px) rotateX(var(--vt-rx)) rotateY(var(--vt-ry));
       transition:
-        transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-        border-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .vt-gear-card.is-tilting {
       transition:
         transform 0.11s ease-out,
-        border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .vt-gear-card:hover {
       border-color: rgba(255, 255, 255, 0.92);
       box-shadow:
-        inset 2px 2px 0 #FFFFFF,
-        inset -1.5px -1.5px 0 rgba(224, 123, 86, 0.38),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.55),
-        inset 0 24px 48px -16px rgba(255, 255, 255, 0.85),
-        inset 0 -32px 62px -26px rgba(201, 111, 79, 0.18),
-        0 34px 70px -26px rgba(36, 48, 37, 0.30),
-        0 0 42px -12px rgba(255, 255, 255, 0.65);
+        inset 1.5px 1.5px 0 #FFFFFF,
+        0 20px 40px -20px rgba(36, 48, 37, 0.24);
     }
 
     /* Dark Forest Water-Glass Variant (for #2E3A2F section & Hero floating cards) */
     .vt-gear-card--dark {
-      border-color: rgba(255, 255, 255, 0.26);
+      border-color: rgba(255, 255, 255, 0.24);
       background:
         linear-gradient(
           150deg,
-          rgba(255, 255, 255, 0.22) 0%,
-          rgba(255, 255, 255, 0.06) 34%,
-          rgba(255, 255, 255, 0.02) 62%,
-          rgba(255, 255, 255, 0.13) 100%
-        ),
-        rgba(12, 18, 13, 0.30);
+          rgba(38, 50, 39, 0.88) 0%,
+          rgba(22, 31, 23, 0.82) 100%
+        );
       box-shadow:
-        inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.58),
-        inset -1px -1px 0 rgba(255, 255, 255, 0.16),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-        inset 0 18px 40px -18px rgba(255, 255, 255, 0.24),
-        inset 0 -30px 60px -30px rgba(255, 255, 255, 0.12),
-        0 30px 70px -28px rgba(0, 0, 0, 0.72);
+        inset 1px 1px 0 rgba(255, 255, 255, 0.35),
+        0 18px 38px -20px rgba(0, 0, 0, 0.55);
     }
     .vt-gear-card--dark:hover {
       border-color: rgba(255, 255, 255, 0.45);
       box-shadow:
-        inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.75),
-        inset -1px -1px 0 rgba(224, 123, 86, 0.36),
-        inset 0 18px 42px -16px rgba(255, 255, 255, 0.30),
-        0 36px 80px -28px rgba(0, 0, 0, 0.85);
+        inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.55),
+        0 22px 46px -22px rgba(0, 0, 0, 0.68);
     }
 
-    /* Diffused Photo Color-Bleed Under Frosted Glass (Makes Product & Guide Cards Visibly Refract Color!) */
+    /* Hidden heavy extra blur-image pass for smooth 60fps scrolling */
     .vt-card-bleed {
-      position: absolute;
-      inset: -12%;
-      width: 124%;
-      height: 124%;
-      object-fit: cover;
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.23;
-      filter: blur(28px) saturate(165%);
-      transform: scale(1.08);
+      display: none;
     }
 
     /* 1.5px Iridescent Conic Rim Masked to Card Edge (Subtle at rest, Spins bright on hover!) */
@@ -938,24 +899,29 @@
       z-index: 4;
     }
 
-    /* Translucent Inner Sub-Panes Inside Customer Glass Cards (replaces opaque bg-canvas / bg-white) */
+    /* Translucent Inner Sub-Panes Inside Customer Glass Cards */
     .vt-subglass {
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.24));
-      -webkit-backdrop-filter: blur(10px) saturate(150%);
-      backdrop-filter: blur(10px) saturate(150%);
-      border: 1px solid rgba(255, 255, 255, 0.74);
-      box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px -10px rgba(46, 58, 47, 0.12);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.68));
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 12px -8px rgba(46, 58, 47, 0.10);
     }
 
     /* Badge Shimmer (from Vitra .vt-pop) */
     .vt-badge-glass {
       position: relative;
       overflow: hidden;
-      background: rgba(255, 255, 255, 0.62);
-      backdrop-filter: blur(14px) saturate(165%);
-      -webkit-backdrop-filter: blur(14px) saturate(165%);
-      border: 1px solid rgba(255, 255, 255, 0.88);
-      box-shadow: 0 6px 16px -6px rgba(46, 58, 47, 0.22), inset 0 1px 0 #FFFFFF;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 4px 12px -6px rgba(46, 58, 47, 0.18);
+    }
+
+    @media (max-width: 1023px), (hover: none) {
+      .apple-glass-hero { background: rgba(30, 42, 32, 0.88); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      .apple-glass-scrolled { background: rgba(248, 246, 238, 0.97); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      .apple-glass-dark { background: rgba(30, 40, 31, 0.94); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      .vt-gear-card { transform: none; }
+      .vt-rim, .vt-glare { display: none; }
+      .lgs__aurora span { animation: none; mix-blend-mode: normal; }
     }
     .vt-gear-card:hover .vt-badge-glass::after {
       content: "";
@@ -1183,29 +1149,25 @@
       letter-spacing: 0.24em;
     }
 
-    /* Floo-inspired Blur + Rise Entrance & Scroll Reveal Keyframes */
+    /* Compositor-only Rise Entrance & Scroll Reveal Keyframes (zero blur repaints) */
     @keyframes floo-blur-rise {
       0% {
         opacity: 0;
-        filter: blur(14px);
-        transform: translateY(16px);
+        transform: translate3d(0, 14px, 0);
       }
       100% {
         opacity: 1;
-        filter: blur(0px);
-        transform: translateY(0);
+        transform: translate3d(0, 0, 0);
       }
     }
     @keyframes floo-hero-open {
       0% {
-        opacity: 0.3;
-        transform: scale(1.05);
-        filter: blur(8px);
+        opacity: 0.45;
+        transform: scale(1.03);
       }
       100% {
         opacity: 1;
         transform: scale(1);
-        filter: blur(0px);
       }
     }
     .floo-enter-1 { animation: floo-blur-rise 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.10s both; }
@@ -2743,7 +2705,7 @@
         state.isScrolledPastHero = passed;
         renderNavbar();
       }
-    });
+    }, { passive: true });
 
     function formatRp(num) {
       return 'Rp ' + Number(num).toLocaleString('id-ID');
@@ -2867,7 +2829,10 @@
 
       if (heroBg || heroWord || heroCopy) {
         let scrollTicking = false;
+        let heroSettled = false;
         flooScrollHandler = () => {
+          const syNow = Math.max(0, window.scrollY);
+          if (syNow > 760 && heroSettled) return;
           if (scrollTicking) return;
           scrollTicking = true;
           requestAnimationFrame(() => {
@@ -2875,15 +2840,16 @@
             const sy = Math.max(0, window.scrollY);
             const prog = Math.min(1, sy / 700);
             const eo = 1 - Math.pow(1 - prog, 3);
+            heroSettled = sy > 760;
             if (heroBg) {
-              heroBg.style.transform = `scale(${(1.02 + eo * 0.05).toFixed(4)}) translateY(${(sy * 0.14).toFixed(1)}px)`;
+              heroBg.style.transform = `scale(${(1.02 + eo * 0.05).toFixed(4)}) translate3d(0, ${(sy * 0.14).toFixed(1)}px, 0)`;
             }
             if (heroWord) {
-              heroWord.style.transform = `translateY(${(-sy * 0.10).toFixed(1)}px)`;
+              heroWord.style.transform = `translate3d(0, ${(-sy * 0.10).toFixed(1)}px, 0)`;
               heroWord.style.opacity = Math.max(0.18, 1 - prog * 0.82).toFixed(3);
             }
             if (heroCopy) {
-              heroCopy.style.transform = `translateY(${(-sy * 0.06).toFixed(1)}px)`;
+              heroCopy.style.transform = `translate3d(0, ${(-sy * 0.06).toFixed(1)}px, 0)`;
               heroCopy.style.opacity = Math.max(0.2, 1 - prog * 0.8).toFixed(3);
             }
             if (heroHint) {
@@ -3105,7 +3071,7 @@
           <div>
             <!-- 4:3 Product Frame with Vitra Glass Shimmer Pills -->
             <div class="relative aspect-[4/3] w-full bg-[#EFECE2] rounded-2xl overflow-hidden border border-white/80 shadow-sm">
-              <img src="${p.img}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500" />
+              <img src="${p.img}" alt="${p.name}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500" />
               <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
                 <span class="px-3 py-1 rounded-full text-xs font-medium vt-badge-glass text-ink">
                   ${selSize.stock} tersedia (${selSize.label})
@@ -3323,7 +3289,7 @@
             <!-- Right Span-6: Balanced Asymmetric Pair with Glassmorphism Info Card Filling the Upper-Right Space -->
             <div data-floo-reveal style="--floo-delay: 100ms" class="lg:col-span-6 grid sm:grid-cols-12 gap-5 items-stretch">
               <div onclick="goPage('katalog', { selectedCategory: 'Jaket' })" class="sm:col-span-7 rounded-2xl overflow-hidden bg-[#EFECE2] cursor-pointer group relative min-h-[380px]">
-                <img src="/images/editorial/story-forest.jpg" alt="Pendakian Hutan" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
+                <img src="/images/editorial/story-forest.jpg" alt="Pendakian Hutan" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
                 <div class="absolute inset-x-3 bottom-3 p-4 rounded-xl gr-glass-panel-dark text-[#F8F6EE]">
                   <span class="text-xs text-[#D9C9B2] block">Pakaian & Jaket Gunung</span>
                   <p class="text-sm font-medium mt-0.5">Tersedia pilihan ukuran S, M, L, XL, hingga XXL</p>
@@ -3347,7 +3313,7 @@
                 </div>
 
                 <div onclick="goPage('katalog', { selectedCategory: 'Tenda' })" class="rounded-2xl overflow-hidden bg-[#EFECE2] cursor-pointer group relative aspect-square">
-                  <img src="/images/editorial/trip-banner.jpg" alt="Kemah Gunung" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
+                  <img src="/images/editorial/trip-banner.jpg" alt="Kemah Gunung" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
                   <div class="absolute inset-x-3 bottom-3 px-3.5 py-2.5 rounded-xl gr-glass-panel-dark text-[#F8F6EE] flex items-center justify-between text-xs">
                     <span>Tenda & Shelter</span>
                     <span>→</span>
@@ -3428,17 +3394,17 @@
             <div data-floo-reveal class="grid lg:grid-cols-12 gap-6 items-stretch mt-8">
               <!-- Left Span-5: Tall 4:5 Mountain Photo -->
               <div class="lg:col-span-5 rounded-2xl overflow-hidden bg-[#1D261E] min-h-[360px]">
-                <img src="/images/editorial/candidate-hero-3.jpg" alt="Jalur Pegunungan" class="w-full h-full object-cover" />
+                <img src="/images/editorial/candidate-hero-3.jpg" alt="Jalur Pegunungan" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
 
               <!-- Right Span-7: Top 2 Photos + Bottom Glassmorphism Simulasi Jaminan 50% Box (Zero Empty Space!) -->
               <div class="lg:col-span-7 flex flex-col justify-between gap-6">
                 <div class="grid sm:grid-cols-12 gap-6 flex-1">
                   <div class="sm:col-span-7 rounded-2xl overflow-hidden bg-[#1D261E] h-56 sm:h-auto">
-                    <img src="/images/editorial/story-lake.jpg" alt="Danau Pegunungan" class="w-full h-full object-cover" />
+                    <img src="/images/editorial/story-lake.jpg" alt="Danau Pegunungan" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                   </div>
                   <div class="sm:col-span-5 rounded-2xl overflow-hidden bg-[#1D261E] h-56 sm:h-auto">
-                    <img src="/images/editorial/story-alpine.jpg" alt="Lembah Pinus" class="w-full h-full object-cover" />
+                    <img src="/images/editorial/story-alpine.jpg" alt="Lembah Pinus" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                   </div>
                 </div>
 
@@ -3525,7 +3491,7 @@
 
             <!-- Right Span-6: HD Mountain Photo with Bottom Floating Glassmorphism Destination Card -->
             <div data-floo-reveal style="--floo-delay: 100ms" class="lg:col-span-6 relative rounded-2xl overflow-hidden bg-[#EFECE2] min-h-[440px] flex flex-col justify-end p-6">
-              <img src="/images/editorial/candidate-hero-2.jpg" alt="Lembah Pegunungan Gearora" class="absolute inset-0 w-full h-full object-cover" />
+              <img src="/images/editorial/candidate-hero-2.jpg" alt="Lembah Pegunungan Gearora" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#141D15]/70 via-transparent to-transparent"></div>
               <div data-vt-tilt="4" class="relative z-10 p-6 vt-gear-card vt-gear-card--dark text-[#F8F6EE]">
                 <span class="text-xs uppercase tracking-wider text-[#D9C9B2] block">Paket & Rekomendasi Jalur</span>
@@ -3558,7 +3524,7 @@
         <footer class="relative mt-8 select-none overflow-hidden">
           <!-- HD Nature Pine Forest & Mountain Horizon Blended with Fire Lookout Watchtower Silhouette -->
           <div class="relative w-full overflow-hidden leading-none bg-[#F8F6EE]">
-            <img src="/images/editorial/candidate-footer-1.jpg" alt="Hutan Pinus Gearora" class="absolute inset-0 w-full h-full object-cover object-center opacity-55" />
+            <img src="/images/editorial/candidate-footer-1.jpg" alt="Hutan Pinus Gearora" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover object-center opacity-55" />
             <div class="absolute inset-0 bg-gradient-to-b from-[#F8F6EE] via-[#F8F6EE]/35 to-[#111912]"></div>
             <svg class="relative z-10 w-full h-[230px] sm:h-[310px] md:h-[370px] block" viewBox="0 0 1440 360" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
               <!-- Layer 1: Distant Misty Mountain Peaks (#6B7F5B) -->
