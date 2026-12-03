@@ -276,4 +276,119 @@ class WebFiksLiveDatabaseTest extends TestCase
             'mode' => 'password',
         ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('role', 'admin');
     }
+
+    public function test_all_remaining_admin_crud_and_retail_purchase_sync_to_12_tables(): void
+    {
+        // 1. Update Category -> kategori_produk
+        $cat = DB::table('kategori_produk')->first();
+        $this->putJson(route('webfiks.categories.update', $cat->id_kategori), [
+            'name' => 'Tenda Ekspedisi',
+            'desc' => 'Tenda double-layer.',
+        ])->assertOk();
+        $this->assertDatabaseHas('kategori_produk', [
+            'id_kategori' => $cat->id_kategori,
+            'nama_kategori' => 'Tenda Ekspedisi',
+        ]);
+
+        // 2. Update Stock & Condition -> produk + stok_barang
+        $prod = DB::table('produk')->where('nama_produk', 'Eiger Stormhaven')->first();
+        $this->putJson(route('webfiks.products.stock', $prod->id_produk), [
+            'condition' => 'Baik · Lulus Inspeksi Lengkap',
+            'stocks' => [5, 6, 3],
+        ])->assertOk();
+        $this->assertDatabaseHas('produk', [
+            'id_produk' => $prod->id_produk,
+            'kondisi' => 'Baik · Lulus Inspeksi Lengkap',
+            'stok' => 14,
+        ]);
+        $this->assertDatabaseHas('stok_barang', [
+            'id_produk' => $prod->id_produk,
+            'jenis_perubahan' => 'PENYESUAIAN',
+        ]);
+
+        // 3. Advance Order Status -> pemesanan + stok_barang + pembayaran
+        $pending = DB::table('pemesanan')->where('jenis_pemesanan', 'Sewa')->where('status_pemesanan', 'Diajukan')->first();
+        $this->postJson(route('webfiks.orders.status', $pending->id_pemesanan), [
+            'status' => 'Dikonfirmasi',
+        ])->assertOk();
+        $this->assertDatabaseHas('pemesanan', [
+            'id_pemesanan' => $pending->id_pemesanan,
+            'status_pemesanan' => 'Dikonfirmasi',
+        ]);
+
+        // 4. Record Payment -> pembayaran
+        $this->postJson(route('webfiks.payments.store'), [
+            'order_id' => $pending->id_pemesanan,
+            'type' => 'Pelunasan Sisa (50%)',
+            'method' => 'QRIS',
+            'amount' => 100000,
+        ])->assertOk();
+        $this->assertDatabaseHas('pembayaran', [
+            'id_pemesanan' => $pending->id_pemesanan,
+            'jenis_pembayaran' => 'Pelunasan Sisa (50%)',
+            'metode_pembayaran' => 'QRIS',
+            'jumlah_bayar' => 100000,
+        ]);
+
+        // 5. Update Guide -> panduan_penggunaan
+        $this->putJson(route('webfiks.products.guide', $prod->id_produk), [
+            'guide_title' => 'Panduan Stormhaven Revisi',
+            'guide_warning' => 'Jemur sebelum lipat.',
+            'guide_steps' => [['step' => '01', 'desc' => 'Pasang pasak.']],
+        ])->assertOk();
+        $this->assertDatabaseHas('panduan_penggunaan', [
+            'id_produk' => $prod->id_produk,
+            'judul' => 'Panduan Stormhaven Revisi',
+        ]);
+
+        // 6. Store & Delete Recommendation -> aturan_rekomendasi + detail_rekomendasi
+        $this->postJson(route('webfiks.recommendations.store'), [
+            'title' => 'GUNUNG SINDORO · 2H1M',
+            'gear' => '1x Eiger Stormhaven (4P)',
+        ])->assertOk();
+        $rule = DB::table('aturan_rekomendasi')->where('nama_paket', 'GUNUNG SINDORO · 2H1M')->first();
+        $this->assertNotNull($rule);
+        $this->assertDatabaseHas('detail_rekomendasi', [
+            'id_aturan' => $rule->id_aturan,
+            'id_produk' => $prod->id_produk,
+        ]);
+        $this->deleteJson(route('webfiks.recommendations.destroy', $rule->id_aturan))->assertOk();
+        $this->assertDatabaseMissing('aturan_rekomendasi', ['id_aturan' => $rule->id_aturan]);
+
+        // 7. Update User Role & Active -> users
+        $salman = DB::table('users')->where('email', 'salman.gudang@gearora.id')->first();
+        $this->patchJson(route('webfiks.users.update', $salman->id_user), [
+            'role' => 'admin',
+            'active' => false,
+        ])->assertOk();
+        $this->assertDatabaseHas('users', [
+            'id_user' => $salman->id_user,
+            'role' => 'admin',
+            'status_aktif' => 0,
+        ]);
+
+        // 8. Retail Purchase (Beli) -> pemesanan(Beli) + detail_pemesanan + pembayaran + stok_barang
+        $this->postJson(route('webfiks.orders.store'), [
+            'tx_type' => 'beli',
+            'product_id' => $prod->id_produk,
+            'size_label' => '4P',
+            'qty' => 1,
+            'payment_method' => 'Transfer BCA',
+        ])->assertOk()->assertJsonPath('txType', 'beli');
+        $this->assertDatabaseHas('pemesanan', ['jenis_pemesanan' => 'Beli']);
+        $this->assertDatabaseHas('stok_barang', [
+            'id_produk' => $prod->id_produk,
+            'jenis_perubahan' => 'TERJUAL',
+        ]);
+
+        // 9. Profile Update -> users + pelanggan
+        $this->putJson(route('webfiks.profile.update'), [
+            'name' => 'Heikmatiar Update',
+            'email' => '541251139@student.smktelkom-pwt.sch.id',
+            'phone' => '081111222333',
+            'address' => 'Purwokerto Baru',
+        ])->assertOk();
+        $this->assertDatabaseHas('users', ['nama_lengkap' => 'Heikmatiar Update', 'no_hp' => '081111222333']);
+        $this->assertDatabaseHas('pelanggan', ['alamat' => 'Purwokerto Baru']);
+    }
 }
