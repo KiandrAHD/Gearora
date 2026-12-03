@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
+  @if(config('session.secure'))
+  <script>if (location.protocol === 'http:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') { location.replace('https:' + location.href.substring(5)); }</script>
+  @endif
   <title>GEARORA — Gear Up. Explore More.</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -8727,7 +8730,8 @@
           headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
           credentials: 'same-origin',
         });
-        const data = await resp.json();
+        const rawText = await resp.text();
+        const data = rawText ? JSON.parse(rawText) : null;
         if (data && data.csrfToken) {
           const meta = document.querySelector('meta[name="csrf-token"]');
           if (meta) meta.setAttribute('content', data.csrfToken);
@@ -8760,7 +8764,20 @@
             return await webfiksApi(url, method, payload, silentToast, true);
           }
         }
-        const data = await resp.json();
+        const rawText = await resp.text();
+        let data = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch (parseErr) {
+          const isChallenge = /aes\.js|__test=/i.test(rawText);
+          const msg = isChallenge
+            ? 'Verifikasi browser diperlukan. Muat ulang halaman lalu coba lagi.'
+            : (resp.status >= 500
+                ? `Server sedang sibuk (${resp.status}). Coba beberapa detik lagi.`
+                : `Sesi halaman perlu dimuat ulang (HTTP ${resp.status}).`);
+          if (!silentToast) showGlobalToast(msg, true);
+          return { ok: false, message: msg };
+        }
         if (data && data.state) {
           applyLiveDbState(data.state);
         }
@@ -8774,8 +8791,9 @@
         renderAll();
         return data;
       } catch (err) {
-        if (!silentToast) showGlobalToast('Koneksi bermasalah, coba lagi.', true);
-        return { ok: false, message: String(err) };
+        const msg = 'Koneksi bermasalah. Pastikan memakai alamat https://gearora.hstn.me dan coba lagi.';
+        if (!silentToast) showGlobalToast(msg, true);
+        return { ok: false, message: msg };
       }
     }
 

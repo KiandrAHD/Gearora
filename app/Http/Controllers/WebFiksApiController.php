@@ -926,6 +926,8 @@ class WebFiksApiController extends Controller
         $this->db->ensureInitialized();
 
         $name = trim($request->string('name')->toString());
+        $requestedUsername = strtolower(trim($request->string('username')->toString()));
+        $requestedUsername = preg_replace('/[^a-z0-9._-]/', '', $requestedUsername) ?: '';
         $email = strtolower(trim($request->string('email')->toString()));
         $phone = trim($request->string('phone', '0812-3456-7890')->toString());
         $address = trim($request->string('address', 'Purwokerto, Banyumas')->toString());
@@ -937,10 +939,17 @@ class WebFiksApiController extends Controller
         if (DB::table('users')->where('email', $email)->exists()) {
             return response()->json(['ok' => false, 'message' => 'Email sudah terdaftar.'], 422);
         }
+        if ($requestedUsername !== '' && DB::table('users')->where('username', $this->db->clip($requestedUsername, 50))->exists()) {
+            return response()->json(['ok' => false, 'message' => 'Username sudah digunakan, pilih username lain.'], 422);
+        }
 
-        $idUser = DB::transaction(function () use ($name, $email, $phone, $address, $password): int {
+        $finalUsername = $requestedUsername !== ''
+            ? $this->db->clip($requestedUsername, 50)
+            : $this->db->uniqueUsername($email, $name);
+
+        $idUser = DB::transaction(function () use ($name, $finalUsername, $email, $phone, $address, $password): int {
             $uid = (int) DB::table('users')->insertGetId([
-                'username' => $this->db->uniqueUsername($email, $name),
+                'username' => $finalUsername,
                 'password' => Hash::make($password),
                 'nama_lengkap' => $this->db->clip($name, 100),
                 'email' => $this->db->clip($email, 100),
