@@ -354,8 +354,8 @@ class WebFiksDatabaseService
                 $role = $this->normalizeRole((string) ($u['role'] ?? 'pelanggan'));
                 $username = match ($email) {
                     'kiandra@gearora.id' => 'admin',
-                    'salman.gudang@gearora.id' => 'salman',
-                    'queenza.owner@gearora.id' => 'queenza',
+                    'salman.gudang@gearora.id' => 'gudang',
+                    'queenza.owner@gearora.id' => 'owner',
                     '541251139@student.smktelkom-pwt.sch.id' => 'heikmatiar',
                     default => $this->uniqueUsername($email, $name),
                 };
