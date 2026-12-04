@@ -1,0 +1,24 @@
+# ============================================================
+# GEARORA InfinityFree deployment package — Git protection
+# ============================================================
+# Jangan commit paket ini ke repository. Seluruh isi di bawah ini
+# adalah artefak deployment (bukan source code utama Gearora).
+
+# .env berisi APP_KEY project yang asli. JANGAN pernah di-commit.
+htdocs/.env
+htdocs/.env.backup
+
+# Kredensial / file environment lokal apa pun
+.env
+*.env.local
+*.env.backup
+
+# Log dan cache runtime
+htdocs/storage/logs/*
+!htdocs/storage/logs/.gitignore
+htdocs/storage/framework/cache/data/*
+htdocs/storage/framework/sessions/*
+htdocs/storage/framework/views/*
+
+# Paket zip hasil kompresi (buat sendiri pada saat upload)
+*.zip

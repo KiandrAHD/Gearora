@@ -1,0 +1,38 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # ---------------------------------------------------------------
+    # 1) Storage: serve user-uploaded files from Laravel's public disk
+    #    without a symlink (InfinityFree does not support storage:link).
+    #
+    #    /storage/products/foo.jpg
+    #        -> htdocs/storage/app/public/products/foo.jpg
+    #
+    #    Must run BEFORE the catch-all below, otherwise the request is
+    #    sent to /public/storage/... and never reaches the real file.
+    # ---------------------------------------------------------------
+    RewriteRule ^storage/(.*)$ /storage/app/public/$1 [END]
+
+    # ---------------------------------------------------------------
+    # 2) Catch-all: push every other request into the public/ folder,
+    #    which acts as the Laravel web root.
+    #
+    #    /                -> /public/
+    #    /katalog         -> /public/katalog
+    #    /.env            -> /public/.env            (does not exist -> 404)
+    #    /app/User.php    -> /public/app/User.php    (does not exist -> 404)
+    #    /vendor/...      -> /public/vendor/...      (does not exist -> 404)
+    #    /storage/logs/.. -> /public/storage/logs/.. (does not exist -> 404)
+    #
+    #    This is what keeps application code, config and .env private.
+    # ---------------------------------------------------------------
+    RewriteRule (.*) /public/$1 [L]
+
+    # ---------------------------------------------------------------
+    # 3) Defense in depth: never serve a .env file directly, even if a
+    #    hosting-level rule or misconfiguration lets the rewrite through.
+    # ---------------------------------------------------------------
+    <FilesMatch "^\.env(\..+)?$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
