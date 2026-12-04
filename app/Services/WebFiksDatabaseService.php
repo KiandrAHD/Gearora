@@ -362,7 +362,11 @@ class WebFiksDatabaseService
 
                 $idUser = (int) DB::table('users')->insertGetId([
                     'username' => $username,
-                    'password' => Hash::make($email === 'kiandra@gearora.id' ? '123456' : 'password123'),
+                    'password' => Hash::make(
+                        in_array($email, ['kiandra@gearora.id', 'salman.gudang@gearora.id', 'queenza.owner@gearora.id'], true)
+                            ? '123456'
+                            : 'password123'
+                    ),
                     'nama_lengkap' => $this->clip($name, 100),
                     'email' => $this->clip($email, 100),
                     'no_hp' => '0812-0000-1111',

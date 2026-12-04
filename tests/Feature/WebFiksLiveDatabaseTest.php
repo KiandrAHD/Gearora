@@ -275,6 +275,18 @@ class WebFiksLiveDatabaseTest extends TestCase
             'password' => '123456',
             'mode' => 'password',
         ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('role', 'admin');
+
+        $this->postJson(route('webfiks.auth.login'), [
+            'email' => 'gudang',
+            'password' => '123456',
+            'mode' => 'password',
+        ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('role', 'gudang');
+
+        $this->postJson(route('webfiks.auth.login'), [
+            'email' => 'owner',
+            'password' => '123456',
+            'mode' => 'password',
+        ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('role', 'owner');
     }
 
     public function test_all_remaining_admin_crud_and_retail_purchase_sync_to_12_tables(): void

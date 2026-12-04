@@ -990,6 +990,12 @@ class WebFiksApiController extends Controller
         if ($identifier === 'admin') {
             $user = DB::table('users')->where('username', 'admin')->first()
                 ?? DB::table('users')->where('email', 'kiandra@gearora.id')->first();
+        } elseif ($identifier === 'gudang') {
+            $user = DB::table('users')->where('email', 'salman.gudang@gearora.id')->first()
+                ?? DB::table('users')->where('role', 'petugas_gudang')->first();
+        } elseif ($identifier === 'owner') {
+            $user = DB::table('users')->where('email', 'queenza.owner@gearora.id')->first()
+                ?? DB::table('users')->where('role', 'pemilik_usaha')->first();
         } else {
             $user = DB::table('users')->where('email', $identifier)->first()
                 ?? DB::table('users')->whereRaw('LOWER(username) = ?', [$identifier])->first()
